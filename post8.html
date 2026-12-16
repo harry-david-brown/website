@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.10.1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>papers!</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">papers!</h1>
+</header>
+<hr />
+<p>Every model I’ve built so far solves Sudoku up to about the point
+where simple deduction runs out and then stops. Training order, training
+data and wrong-digit noise didn’t help. Neither did the undo though I
+only ever tried that on the hardest puzzles.</p>
+<p>Emulating Sotaku left one thing to try, more computation per move.
+Before building it I went and read some more about what other people
+have done. So this post has no new model in it, just a bunch of
+info.</p>
+<hr />
+<h2 id="the-first-post-was-already-a-paper">1. the first post was
+already a paper</h2>
+<p>Ye et al., <em>Beyond Autoregression</em> (ICLR 2025), compare
+discrete diffusion with autoregressive models on Countdown, Sudoku and
+SAT. Their diffusion model solves 100% of Sudoku, a same size
+autoregressive model solves 20.7%.</p>
+<p>They used the same Kaggle dataset I did. First 100,000 puzzles for
+training, the next thousand for testing. It’s the same result from my
+post, published about a year and a half before I ran it by a group at
+the University of Hong Kong and Huawei.</p>
+<p>My model is a seventh the size of theirs and landed on the same
+number on the same data, which is decent evidence the implementation is
+right. They also name the thing I was pointing at with the position
+gradient: <em>subgoal imbalance</em>. Some cells are harder than others
+and a left-to-right model has to take them in whatever order they
+come.</p>
+<p>What they have that I don’t: weight the loss toward the hard
+cells.</p>
+<h2 id="the-order-of-filling-matters-more-than-i-knew">2. the order of
+filling matters more than I knew</h2>
+<p>Kim et al., <em>Train for the Worst, Plan for the Best</em> (ICML
+2025), makes an argument in two halves. A masked diffusion model is
+trained on every possible pattern of blanks, and many of those are
+genuinely hard problems that it learns badly. But at solving time it is
+free to choose which cell to fill next, so it can route around the ones
+it is bad at.</p>
+<p>My “k most confident cells per round” is one of their two rules.
+Their other rule looks at the gap between a cell’s top two candidates
+instead of the top candidate alone. On their dataset that one change
+takes a model from 18.51% to 89.49%.</p>
+<p>I tried it. On my hard set it did nothing, 0.8% against 1.2%.</p>
+<p>The reason turned out to be the same as mine. Their “hard” set is
+every puzzle that seven standard solving strategies can’t finish. Mine
+is the top tenth of a dataset ranked by backtracking. Their model is
+also seven times larger and trained fifteen times as many epochs.</p>
+<h2 id="uniform-noise-has-a-price-tag">3. uniform-noise has a price
+tag</h2>
+<p>von Rütte et al., <em>Scaling Behavior of Discrete Diffusion Language
+Models</em>. I had the venue wrong (it is ICLR 2026) and I hadn’t read
+it closely.</p>
+<p>Its finding is more specific than the slogan. Uniform diffusion wants
+more parameters and less data than masked diffusion to train
+efficiently, and it is worse at small scale. They confirm the trend with
+a ten-billion-parameter model.</p>
+<p>My setup is 800 thousand parameters and half a million puzzles. Which
+is exactly where the paper says uniform noise does worst. In a one-pass
+model post 6 found it didn’t help and post 7 found it hurt, the paper
+would’ve told me to expect that.</p>
+<h2 id="alphafold-is-not-the-destination-i-thought">4. alphafold is not
+the destination I thought</h2>
+<p>I didn’t know that AlphaFold 3 (2024) uses diffusion, so I read that
+too.</p>
+<p>It’s not my kind of diffusion. It denoises atom coordinates,
+continuous numbers, the way image models do. And the diffusion module is
+the last stage. It replaced the part of AlphaFold 2 that turned the
+network’s internal picture into atom positions. The reasoning about the
+protein happens before it, in a 48-block trunk. The paper has no
+experiment isolating what diffusion contributed to accuracy. What I can
+say is that it probably added generality. One model for proteins, DNA,
+RNA and small molecules, because nothing in the output stage is specific
+to amino acids any more.</p>
+<p>Later work has been cooler on it. A 2025 benchmark of 2,600 newer
+structures concluded these models largely reproduce ligand positions
+they saw in training.</p>
+<p>There is a part of the protein world where discrete diffusion is used
+directly though, sequences. A protein is a string over twenty letters.
+EvoDiff and DPLM are masked diffusion models over those strings, the
+same family as everything we’ve been working on. If this project has a
+destination in biology, it’s designing sequences not predicting
+structures.</p>
+<h2 id="the-best-small-sudoku-solver-is-not-a-diffusion-model">5. the
+best small sudoku solver is not a diffusion model</h2>
+<p>Sotaku is the 800k-parameter network that solves nearly all of the
+dataset I cannot get past 2% on.</p>
+<p>Nothing in it is masked, noised, or committed. It is one four-layer
+transformer run over and over. Each round it predicts every blank cell,
+then feeds those predictions back into itself and predicts again. It
+trains on sixteen rounds and can be run for a thousand.</p>
+<p>I ported it and loaded the author’s published weights into my
+version. My port has 796,937 parameters, which is the published figure,
+and at 128 rounds it solves 95 to 100% of every difficulty band on my
+test file, 40 puzzles per band.</p>
+<p>Then I ran those same weights for different numbers of rounds, on
+puzzles rated 51 to 100:</p>
+<pre><code>Rounds   Solved   Cells correct
+1        0%       46.0%
+4        10%      70.8%
+16       77%      89.4%
+32       90%      95.4%
+64       96%      97.8%</code></pre>
+<p>Look at the first row. One pass of the best Sudoku network I know of
+gets 46% of the cells. That’s the number my own trained models have been
+producing on hard puzzles.</p>
+<p>It wasn’t my training, my loss, or my data. A single pass through
+four layers is worth 46%, the rest comes from going round again.</p>
+<p>Its history has my cliff in it too. An early version, trained on easy
+puzzles, scored 98% at rating 0 and under 1% at rating 51 and up.</p>
+<hr />
+<h2 id="what-changes">what changes</h2>
+<p><strong>The wall is depth of computation.</strong> Deduction fits in
+one pass, search doesn’t. A network that gets one pass per move has
+nowhere to do it.</p>
+<p><strong>The benchmark is by band,</strong> from now on.</p>
+<p><strong>Uniform noise has only been tried where it was least likely
+to work:</strong> a one-pass network at the smallest scale. That wasn’t
+a fair test of it.</p>
+<p><strong>The next thing to build</strong> is the loop inside a
+diffusion model. Sotaku loops, but it trains on nothing except the bare
+puzzle and never sees a wrong digit. GIDD trains on wrong digits, but
+gets one pass to deal with them. I haven’t found the two combined on
+this problem, though I haven’t searched hard enough to promise nobody
+has.</p>
+<p>First though I need to show I can train the looped model myself, on a
+sliver of the compute the original used.</p>
+<hr />
+<p>Ye et al., <em>Beyond Autoregression: Discrete Diffusion for Complex
+Reasoning and Planning</em>, ICLR 2025. <a
+href="https://arxiv.org/abs/2410.14157">arxiv.org/abs/2410.14157</a></p>
+<p>Kim et al., <em>Train for the Worst, Plan for the Best: Understanding
+Token Ordering in Masked Diffusions</em>, ICML 2025. <a
+href="https://arxiv.org/abs/2502.06768">arxiv.org/abs/2502.06768</a></p>
+<p>von Rütte et al., <em>Scaling Behavior of Discrete Diffusion Language
+Models</em>, ICLR 2026. <a
+href="https://arxiv.org/abs/2512.10858">arxiv.org/abs/2512.10858</a></p>
+<p>Abramson et al., <em>Accurate structure prediction of biomolecular
+interactions with AlphaFold 3</em>, Nature 2024. <a
+href="https://doi.org/10.1038/s41586-024-07487-w">doi.org/10.1038/s41586-024-07487-w</a></p>
+<p>Škrinjar et al., <em>Have protein-ligand co-folding methods moved
+beyond memorisation?</em> (Runs N’ Poses), 2025. <a
+href="https://doi.org/10.1101/2025.02.03.636309">doi.org/10.1101/2025.02.03.636309</a></p>
+<p>Alamdari et al., <em>Protein generation with evolutionary
+diffusion</em> (EvoDiff). Wang et al., <em>Diffusion Language Models Are
+Versatile Protein Learners</em> (DPLM), <a
+href="https://arxiv.org/abs/2402.18567">arxiv.org/abs/2402.18567</a></p>
+<p>Lou, <em>Sotaku</em>, 2026. <a
+href="https://github.com/chenglou/sotaku">github.com/chenglou/sotaku</a></p>
+<p>Wang et al., <em>Hierarchical Reasoning Model</em>, 2025.
+Jolicoeur-Martineau, <em>Less is More: Recursive Reasoning with Tiny
+Networks</em>, 2025. <a
+href="https://arxiv.org/abs/2510.04871">arxiv.org/abs/2510.04871</a></p>
+<p>All code: <a
+href="https://github.com/harry-david-brown">github.com/harry-david-brown</a></p>
+</body>
+</html>

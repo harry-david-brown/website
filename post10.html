@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.10.1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>the loop inside the diffusion</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">the loop inside the diffusion</h1>
+</header>
+<hr />
+<p>So we ended with a network that can work on a hard position but has
+never been shown a wrong digit. This post puts it inside the uniform
+diffusion model, which has been shown plenty of wrong digits but only
+ever had one pass to deal with them.</p>
+<p>It’s the first result in ten posts that’s gone the way I hoped.</p>
+<hr />
+<h2 id="what-changed">what changed</h2>
+<p>Nothing in the noise. It’s the same GIDD noise as post 6. The only
+change is the network that does the predicting. Four layers run sixteen
+times, feeding its own guesses back in, with the loss applied on every
+round.</p>
+<p>One pass is the network reading the grid and gives every blank cell
+its odds for each possible digit. Those odds are fed back in and it
+reads the same grid again. Nothing is written down between passes and
+the grid stays where it was. What changes is the network’s opinion about
+the blanks and it can change its mind about any of them.</p>
+<p>Quick clarification: The loop and the diffusion are two different
+things. The loop is how the network runs and diffusion is how it’s
+trained. The plain looped model technically isn’t a diffusion model
+because it only ever sees the puzzle as set. I use the terms kinda
+interchangeably.</p>
+<h2 id="blanks-only-first">blanks only, first</h2>
+<p>Before the wrong digit uniform noise I wanted a baseline. The looped
+network trained on partly solved grids with blanks in them and regular
+cross-entropy loss. So just normal masked diffusion with a loop.</p>
+<p>Cross-entropy is the plainest way to score a guess. For each blank
+cell the model spreads a bet over the nine digits. The loss is how
+little of that bet landed on the right one. That’s all it looks at.</p>
+<p>The only difference from the plain looped model is the training grid.
+That one always saw the starting puzzle, this one sees the solved puzzle
+with random cells blanked out.</p>
+<p>Every number in this post is the model looping for 64 passes and
+reading its answer off at the end.</p>
+<pre><code>Solved                Plain looped     Masked diffusion
+                                       + loop
+Rating 6-20           64.2%            17.8%
+Rating 21-50          72.0%            18.0%
+Rating 51-100         83.4%            33.2%
+Rating &gt;100           87.2%            48.6%</code></pre>
+<p>Why the difference, when the only change is the training grid? My
+guess is that it comes down to practice. The plain looped model spends
+every training step on the hardest version of a puzzle, the one with
+nothing filled in. The masked model spends most of its steps on puzzles
+that are already partly finished for it, and only now and then sees an
+empty one. There’s a second part to it that shows up further down, when
+I watch what the two do inside the loop.</p>
+<h2 id="then-uniform-noise">then uniform noise</h2>
+<p>Now the wrong digits. GIDD says some of the noise can be wrong digits
+instead of blanks. Set that share to zero and it’s masked diffusion, the
+model above. Set it to a fifth and you get the uniform noise.</p>
+<p>So, the same model twice: the masked one from above, and its twin
+with a fifth of the noise as wrong digits. Same network, same
+cross-entropy loss, same amount of training. The last column is the
+plain looped model again.</p>
+<pre><code>Solved                Masked           Uniform          Plain looped
+                      + loop           + loop           (no diffusion)
+Rating 6-20           17.8%            59.4%            64.2%
+Rating 21-50          18.0%            67.4%            72.0%
+Rating 51-100         33.2%            72.4%            83.4%
+Rating &gt;100           48.6%            73.4%            87.2%</code></pre>
+<p>Huge improvement! The only thing that changed is the noise, and the
+first band goes from 18% to 59%.</p>
+<p>But look at the last column. The plain looped model, with no
+diffusion in it at all, is still ahead of both. I come back to that at
+the end.</p>
+<h2 id="can-it-take-a-guess-back">can it take a guess back?</h2>
+<p>But solving more puzzles isn’t necessarily the same as undoing. So I
+measured it directly. Let the model solve a puzzle by committing cells,
+find the cells it got wrong, show it its own finished grid, and see what
+it does.</p>
+<p>Three models: the one-pass GIDD model from post 6, which was trained
+with uniform noise, and the two looped models from the table above.</p>
+<p>The last row is a separate procedure, the self-correction step from
+the GIDD paper that post 6 tried. It is run on a finished grid, after
+the solving is over: let the model change the one cell it most wants to
+change, and repeat until it stops wanting to. The row is how many more
+puzzles end up solved.</p>
+<pre><code>                               Uniform      Masked        Uniform
+                               one pass     + loop        + loop
+Own mistakes it questions      about 3%     about 2%      21-25%
+Own mistakes it fixes          about 1%     under 1%      6-9%
+Gain from self-correction      none         none          0 to +5</code></pre>
+<p>Progress!</p>
+<p>It’s still a long way from being good at it. Less than 10% of its own
+mistakes get fixed. My guess is that because the model chose that wrong
+digit itself, if you just show it to the model again it most likely goes
+“yep, looks good.”</p>
+<p>For undo to work on its own errors something has to change between
+the first look and the second. So maybe more of the grid filled in, a
+contradiction surfacing later, or training that makes it more strongly
+doubt plausible looking digits.</p>
+<h2 id="where-the-taking-back-happens">where the taking back
+happens</h2>
+<p>The self-correction step is something done to a finished grid, after
+the solving. It adds five points at most. And every solve rate in this
+post comes from the model just looping, where that step is never used.
+So whatever taking back the model does, it has to be happening inside
+the loop.</p>
+<p>I traced the loop pass by pass on the same two models, reading off
+the model’s answer after each pass:</p>
+<pre><code>Rating 6-20                          Masked         Uniform
+Cells right after pass 1             44.6%          38.2%
+Cells right after pass 4             51.7%          54.1%
+Cells right after pass 64            59.4%          77.1%
+
+Wrong at pass 4, right by the end    30.2%          62.7%
+Right at pass 4, wrong by the end    13.3%          10.6%</code></pre>
+<p>The uniform model’s first guess is worse. But by the fourth pass the
+two are level. After that the masked model flattens out and stops
+moving, while the other one keeps going back over its answer, fixing its
+early mistakes at twice the rate and losing fewer good cells on the
+way.</p>
+<p>All of the advantage comes following the first guess. The model is
+taking guesses back. It does it inside the loop, one pass after another.
+The paper’s self-correction step only adds a little on top of that.</p>
+<p>Then I ran the same test on the plain looped model, the one with no
+diffusion in it and no uniform noise anywhere in its training.</p>
+<pre><code>Rating 6-20                         Masked        Uniform       Plain looped
+Cells right after pass 4            51.7%         54.1%         64.7%
+Cells right after pass 64           59.4%         77.1%         80.8%
+
+Wrong at pass 4, right by the end   30.2%         62.7%         54.7%
+Right at pass 4, wrong by the end   13.3%         10.6%         4.9%
+
+Still changing in the last quarter  5.8%          15.5%         4.4%</code></pre>
+<p>It revises about as much as the uniform model. 55% of its early
+mistakes fixed, against 63%. And it breaks only half as many correct
+cells. And it settles down. In the last quarter of the passes only 4% of
+its cells are still changing from one pass to the next against 16% for
+the uniform model. (In this run, that is. A second training run of the
+same model did not come to rest, which will be in the next post.)</p>
+<p>So going back over the answer is not something the uniform noise
+invents. A looped network with no diffusion in it already does it.</p>
+<p>The uniform model differs from the plain loop in one way: it never
+quite settles. One cell in six is still changing at the end. That can go
+either way. If it’s still working, more passes should help. And they do,
+at 256 passes instead of 64 it goes from 59% to 68% on this band, level
+with the plain looped model, which barely moves. But a model that keeps
+changing cells can also change right ones, and it does that too. On easy
+puzzles it had already solved, it sometimes moves off the answer.
+Telling it to stop once its answer has held still for a few passes fixes
+that. I thought this was just cost of the uniform noise. But it isn’t,
+and the next post will explain why.</p>
+<h2 id="the-papers-loss">the paper’s loss</h2>
+<p>Everything so far was trained with cross-entropy. The GIDD paper has
+a loss of its own, and I trained the same two models with it.</p>
+<p>Cross-entropy asks whether the bet landed on the right digit, and
+asks it the same way of every cell. GIDD’s loss comes out of the
+diffusion math and differs in two ways. It doesn’t grade the bet
+directly: it takes the model’s bet, noises it the same way the training
+grid was noised, and grades how well that matches. And it weighs cells
+unequally, depending on how noisy the grid is and on whether the cell is
+showing a blank, a right digit or a wrong one. The idea is that this is
+what a model has to get right to run the noising backwards step by step,
+which is how the paper generates.</p>
+<p>So, masked and uniform again, with GIDD’s loss in place of
+cross-entropy:</p>
+<pre><code>Solved                GIDD loss,       GIDD loss,
+                      masked + loop    uniform + loop
+Rating 6-20            1.4%            44.2%
+Rating 21-50           0.8%            40.6%
+Rating 51-100          0.6%            44.8%
+Rating &gt;100            0.0%            45.2%</code></pre>
+<p>Same direction. Masked solves almost nothing while the uniform model
+solves over 40% of every band. That is twice now that uniform beats
+masked, once under each loss. Within each pair the loss is identical, so
+the loss can’t be what makes the difference. So it must be the
+noise.</p>
+<p>The loss does matter though. Here are all four models side by side,
+grouped by noise. Within each group the only difference is the loss.</p>
+<pre><code>Solved             Masked + loop                Uniform + loop
+                   GIDD loss   Cross-entropy    GIDD loss   Cross-entropy
+Rating 6-20         1.4%       17.8%            44.2%       59.4%
+Rating 21-50        0.8%       18.0%            40.6%       67.4%
+Rating 51-100       0.6%       33.2%            44.8%       72.4%
+Rating &gt;100         0.0%       48.6%            45.2%       73.4%</code></pre>
+<p>Cross-entropy beats GIDD’s loss on every band, with either noise. I
+don’t know why. Post 6 had a hint of it. Its GIDD model with blanks only
+was worse at solving easy puzzles in one go than my older masked model,
+which was trained with cross-entropy, and I blamed the loss without
+testing that.</p>
+<p>The undo test comes out the same way on these two. Same rows as
+before:</p>
+<pre><code>                               GIDD loss,        GIDD loss,
+                               masked + loop     uniform + loop
+Own mistakes it questions      about 2%          17-22%
+Own mistakes it fixes          under 1%          5-9%
+Gain from self-correction      none to +0.5      +1.5 to +5.5</code></pre>
+<hr />
+<h2 id="what-i-can-and-cant-say">what I can and can’t say</h2>
+<p>I can say that with a looped network, training on uniform noise beats
+training on masked noise for puzzles that need guessing.</p>
+<p>The uniform model’s first guess is about as good as the masked
+model’s. But it wins later as the loop runs, by going back and fixing
+about twice as many of its early mistakes.</p>
+<p>And it isn’t a fluke of one training run. I trained the masked + loop
+and uniform + loop models from the second table a second time. Each
+landed within a few points of where it was the first time, with the same
+pattern, and the gap between them is more than twenty points on every
+band in these tables.</p>
+<p>But I can’t say the uniform noise specifically teaches revision
+because a looped network with no diffusion training revises as well.</p>
+<p>And it doesn’t beat the plain looped model. In every table the plain
+loop wins. Given more passes the uniform model catches up on the middle
+ratings and stays six to ten points behind on the hardest.</p>
+<p>Taking guesses back is what hard puzzles need, and inside diffusion
+the uniform noise is what makes it possible. But the loop is where it
+happens, and the loop can do it without them.</p>
+<hr />
+<p>von Rütte et al., <em>Generalized Interpolating Discrete
+Diffusion</em>, ICML 2025. <a
+href="https://arxiv.org/abs/2503.04482">arxiv.org/abs/2503.04482</a></p>
+<p>Code for this post: <a
+href="https://github.com/harry-david-brown/sudoku-diffusive-uniform/blob/main/sudoku/looped_gidd.py">sudoku/looped_gidd.py</a>,
+<a
+href="https://github.com/harry-david-brown/sudoku-diffusive-uniform/blob/main/train/looped_gidd_sudoku.py">train/looped_gidd_sudoku.py</a>,
+<a
+href="https://github.com/harry-david-brown/sudoku-diffusive-uniform/blob/main/eval/undo_test.py">eval/undo_test.py</a>,
+<a
+href="https://github.com/harry-david-brown/sudoku-diffusive-uniform/blob/main/eval/loop_trace.py">eval/loop_trace.py</a>,
+in <a
+href="https://github.com/harry-david-brown/sudoku-diffusive-uniform">sudoku-diffusive-uniform</a></p>
+</body>
+</html>

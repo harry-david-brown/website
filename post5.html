@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc 3.10.1" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>what the six failures actually tested</title>
+  <title>what the failures actually tested</title>
   <style>
     /* Default styles provided by pandoc.
     ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -175,22 +175,21 @@
 </head>
 <body>
 <header id="title-block-header">
-<h1 class="title">what the six failures actually tested</h1>
+<h1 class="title">what the failures actually tested</h1>
 </header>
 <hr />
-<p><a href="/post4.html">Post 4</a> ended on a prediction. Train the
-two-head model on hard puzzles only, and the detection head and the
-correction head might be forced to need each other. I said one training
-run would tell us whether that was worth pursuing.</p>
-<p>I ran it. Then I read the GIDD paper properly, which I should have
-done before building anything. This post covers both, and the second one
-changes how I read the first.</p>
+<p>My <a href="/post4.html">last post</a> proposed training the same
+architecture on a new dataset. The idea was that if we train the
+two-head model on hard puzzles only, the detection head and the
+correction head might be forced to need each other.</p>
+<p>It didn’t work, so I went back read the GIDD paper properly. This
+post covers both and the second one changes how I read the first.</p>
 <hr />
-<h2 id="the-result">The result</h2>
-<p>Same architecture as attempt 3 in <a href="/post3.html">Post 3</a>:
+<h2 id="the-result">the result</h2>
+<p>Same architecture as attempt 3 in <a href="/post3.html">post 3</a>:
 shared encoder, a holding head trained with binary cross-entropy, a jump
 chain head trained with cross-entropy, no gating. Trained from scratch
-on 500,000 hard puzzles for 20 epochs. Evaluated on 1,000 held-out hard
+on 400,147 hard puzzles for 20 epochs. Evaluated on 1,000 held-out hard
 puzzles.</p>
 <pre><code>Hard puzzle test set (k=1):
 
@@ -204,27 +203,26 @@ corrupted cells fell to 57% (from 77%). No jump, no synchronization. The
 loss was still drifting down at epoch 20, so I can’t say it had
 converged, but nothing in the curve looked like a transition on its
 way.</p>
-<p>On its face, that is a clean negative result for the phase transition
-hypothesis. I don’t think it is one, and the reason is embarrassing.</p>
+<p>On its face that is a clean negative result for the phase transition
+hypothesis, but I don’t think it is yet.</p>
 <hr />
-<h2 id="what-the-paper-actually-says">What the paper actually says</h2>
+<h2 id="what-the-paper-actually-says">what the paper actually says</h2>
 <p>I had been working from von Rütte’s blog post and my own reading of
-the ELBO. When I went through the paper itself, four things did not
-match what I built.</p>
+the ELBO. When I went through the paper, four things didn’t match what I
+built.</p>
 <p><strong>1. The paper’s model has one output, not two.</strong> A
 single network predicts a distribution over the clean token. Both terms
 of the loss, the KL term and the Itakura-Saito term, are computed from
 that one output. The two-head split is a conjecture from the blog post,
-not something the paper implements or tests. The paper doesn’t use the
-words “holding” or “jump chain” at all.</p>
+not something the paper implements or tests.</p>
 <p>This matters because in the one-output version the two questions
 cannot come apart. The model’s belief that the current digit is right is
 one entry of the distribution. Its belief about what the digit should be
 is the rest. They sum to one. My two heads were two separate layers with
 two separate losses, and nothing in the objective tied them together. In
-Post 4 I wrote that the heads “never benefited from each other” and
-treated that as a finding about coupling. It was a property of the loss
-I wrote.</p>
+the last post I wrote that the heads “never benefited from each other”
+and treated that as a finding about coupling. It was actually just a
+property of the loss I wrote.</p>
 <p><strong>2. The paper never trains on wrong digits alone.</strong> Its
 noise is mostly masking with a small share of random tokens, 10 to 20
 percent at the midpoint. Generation starts from all masks. I trained on
@@ -235,9 +233,9 @@ there.</p>
 The network takes the noise level as an input. Mine didn’t. At the start
 of inference nearly every unknown cell is garbage, and my model had no
 way to know that.</p>
-<p><strong>4. My sampler could not revise.</strong> This is the one that
-stings. The whole argument for uniform diffusion, the argument I made at
-the end of <a href="/post2.html">Post 2</a>, is that a model trained to
+<p><strong>4. My sampler could not revise.</strong> This is the biggest
+one. The whole argument for uniform diffusion, the argument I made at
+the end of <a href="/post2.html">post 2</a>, is that a model trained to
 spot wrong tokens can go back and change them. My inference loop picked
 cells, overwrote them once, and locked them. It also chose which cells
 to commit by asking the holding head which looked most corrupted, which
@@ -247,38 +245,38 @@ diffusion.</p>
 <p>Two smaller things. The loss weighting the paper spends a section on
 (the raw weights explode at very low and very high noise, and taming
 them is a large part of what it calls GIDD+) never applied to me,
-because my loss had no weights. And attempts 1 and 2 in Post 3 failed
-for a reason I misread: the paper applies Itakura-Saito divergence to a
-probability that is never zero, and I applied it to a 0-or-1 label.</p>
+because my loss had no weights. And attempts 1 and 2 in post 3 failed
+for a reason I misread. The paper applies Itakura-Saito divergence to a
+probability that is never zero and I applied it to a 0/1 label.</p>
+<p>Finally, the paper’s own results don’t promise this works at my
+scale. Its models trained with uniform noise have consistently higher
+loss than mask-only ones, with a small trend toward closing the gap as
+models grow. Its smallest model has 28 million parameters and mine has
+800 thousand.</p>
 <hr />
-<h2 id="rereading-the-earlier-posts">Rereading the earlier posts</h2>
+<h2 id="rereading-the-earlier-posts">rereading the earlier posts</h2>
 <p><strong>Post 1.</strong> The single-head uniform model scored 0% and
-I concluded it needed more compute. In Post 3 I revised that to “one
+I concluded it needed more compute. In post 3 I revised that to “one
 head doing two jobs.” Neither holds up. One head is what the paper uses.
 That model was missing the same things: mixed noise, a noise-level
 input, and a sampler that revises.</p>
 <p><strong>Post 3.</strong> The six failures are real, and the
 bootstrapping problem in attempt 6 is real. But they are six ways to
 fail at a two-head detector-plus-corrector, which is closer to ELECTRA
-than to GIDD. The title should have been more modest.</p>
+than to GIDD.</p>
 <p><strong>Post 4.</strong> The hypothesis was that hard puzzles make
-the coupling load-bearing. I still find it plausible. But the experiment
-could not test it, because the model had no channel through which the
-coupling could form and no way to act on it at inference.</p>
-<p>One piece of context I left out before: the paper’s own results don’t
-promise this works at my scale. Its models trained with uniform noise
-have consistently higher loss than mask-only ones, with a small trend
-toward closing the gap as models grow. Its smallest model has 28 million
-parameters. Mine has 800 thousand.</p>
+the coupling load-bearing. I still think it’s plausible. But the
+experiment couldn’t test it, because the model had no channel through
+which the coupling could form and no way to act on it at inference.</p>
 <hr />
-<h2 id="what-i-can-and-cant-say">What I can and can’t say</h2>
+<h2 id="what-i-can-and-cant-say">what I can and can’t say</h2>
 <p>I can say that masked diffusion beats autoregression on Sudoku, that
 the position gradient shows why, and that neither solves hard puzzles.
 Posts 1 and 2 stand.</p>
-<p>I can’t say that GIDD fails on Sudoku. I haven’t run GIDD on
-Sudoku.</p>
+<p>I can’t say that GIDD fails on Sudoku because I haven’t actually run
+GIDD on Sudoku yet.</p>
 <hr />
-<h2 id="what-comes-next">What comes next</h2>
+<h2 id="what-comes-next">what comes next</h2>
 <p>Build the thing the paper describes, in two stages.</p>
 <p><strong>Stage 1: the loss.</strong> One output head. Hybrid noise
 with a configurable share of random digits. Noise level as an input. The
@@ -290,10 +288,9 @@ easy puzzles at k=5.</p>
 or 20 percent and decode with a sampler that can change any cell,
 including the paper’s self-correction step. Then run it against the hard
 test set, where masked diffusion’s best is 1.5%.</p>
-<p>If it clears that bar, the revision argument from Post 2 has its
-first evidence. If it doesn’t, I will finally have a negative result
+<p>If it clears that bar, the revision argument from post 2 has its
+first evidence. If it doesn’t I will finally have a negative result
 about the right model.</p>
-<p>Read the paper first. Then build.</p>
 <hr />
 <p>Hard puzzle dataset: <a
 href="https://huggingface.co/datasets/imone/sudoku-hard-v2">HuggingFace
@@ -304,7 +301,6 @@ href="https://arxiv.org/abs/2503.04482">arxiv.org/abs/2503.04482</a></p>
 <p>von Rütte, <em>Why Diffusion Language Models Are the Future</em>,
 2026. <a
 href="https://dimitri.ml/posts/why-diffusion-language-models-are-the-future/">dimitri.ml</a></p>
-<p>All code: <a
-href="https://github.com/harry-david-brown">github.com/harry-david-brown</a></p>
+<p>Code for this post: <a href="https://github.com/harry-david-brown/sudoku-diffusive-uniform/tree/main/legacy/two_head">legacy/two_head</a>, in <a href="https://github.com/harry-david-brown/sudoku-diffusive-uniform">sudoku-diffusive-uniform</a></p>
 </body>
 </html>

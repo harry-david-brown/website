@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.10.1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>going round again</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">going round again</h1>
+</header>
+<hr />
+<p>So the plan is put the loop inside a diffusion model. First I needed
+the loop on its own trained on my own hardware, as the thing to measure
+against.</p>
+<p>To be clear about what is and isn’t mine: The architecture is
+Sotaku’s, by Cheng Lou. One four-layer transformer, run over and over,
+feeding its own predictions back in.</p>
+<hr />
+<h2 id="the-laptop">the laptop</h2>
+<p>The original was trained on 102 million puzzle presentations on an
+H200, and I have a 2020 MacBook Air.</p>
+<p>The first attempt hung the machine for over an hour. Training through
+sixteen rounds means holding all sixteen in memory at once, about 130 MB
+per puzzle, and I’d asked for a batch of 256. The fix was to run the
+sixteen rounds forward without keeping anything, then replay them one at
+a time from last to first. Same gradients for about a tenth of the
+memory.</p>
+<p>After that the laptop ran for ten hours and saw 1.44 million puzzles.
+Which is 1.4% of the original’s training.</p>
+<pre><code>Solved, 64 rounds          Best one-pass model    Laptop
+17-clue, rating 0          22.2%                  96.8%
+Rating 1-5                 38.8%                  68.8%
+Rating 6-20                under 3%               35.4%
+Rating 21-50               under 3%               40.8%
+Rating 51-100              under 3%               45.6%
+Rating &gt;100                under 3%               50.0%</code></pre>
+<p>Promising!</p>
+<h2 id="the-desktop">the desktop</h2>
+<p>My desktop has an RTX 2060. With half-precision arithmetic it gets
+through 386 puzzles a second. One night is 12.8 million puzzles: 12.5%
+of the original’s training.</p>
+<pre><code>Solved, 64 rounds     Laptop (1.4%)   Desktop (12.5%)   Sotaku&#39;s weights (100%)
+Rating 1-5            68.8%           91.0%             97.5%
+Rating 6-20           35.4%           64.2%             90%
+Rating 21-50          40.8%           72.0%             92.5%
+Rating 51-100         45.6%           83.4%             97.5%
+Rating &gt;100           50.0%           87.2%             100%</code></pre>
+<p>(My two columns are 500 puzzles per band. The last column is 40 per
+band, it’s also 64 rounds.)</p>
+<p>Same network with three budgets and the number keeps climbing. The
+three runs also differ in batch size and learning rate, so it’s a trend
+and not a law.</p>
+<h2 id="more-rounds-stop-helping">more rounds stop helping</h2>
+<p>Sotaku’s weights kept getting better all the way from 1 round to 64.
+So I expected my model to keep improving if I let it think longer.</p>
+<pre><code>Desktop model         16 rounds   64 rounds   256 rounds
+Rating 6-20           56.2%       64.2%       65.8%
+Rating 51-100         73.0%       83.4%       84.8%</code></pre>
+<p>It doesn’t, four times the thinking adds a point and a half. So
+what’s left has to come from training.</p>
+<h2 id="the-schedule-matters">the schedule matters</h2>
+<p>Sotaku trains on its hardest puzzles first and adds easier ones as it
+goes. I’d copied that without testing it. So I ran the laptop budget
+again with every rating mixed in from the first step.</p>
+<pre><code>Solved, 64 rounds     Hardest first   All mixed
+17-clue, rating 0     96.8%           85.0%
+Rating 1-5            68.8%           61.2%
+Rating 6-20           35.4%           18.4%
+Rating 21-50          40.8%           24.8%
+Rating 51-100         45.6%           23.2%
+Rating &gt;100           50.0%           28.8%</code></pre>
+<p>Hardest first is worth about double on everything past the cliff.</p>
+<p>The model from post 7 ran this same schedule on the one-pass model
+and got the opposite. So the schedule helps when a network can loop and
+use what the hard puzzles teach, schedule isn’t load-bearing itself.</p>
+<p>One thing the schedule doesn’t explain. In both columns the worst
+band is rating 6 to 20, and the model does better as the rating goes up.
+The rating is supposed to count how often a backtracking solver had to
+guess. But past the cliff the rating doesn’t seem to measure what this
+network finds hard.</p>
+<hr />
+<h2 id="where-that-leaves-things">where that leaves things</h2>
+<p>The cliff from post 7 is gone. It belonged to one-pass models and it
+took a loop to remove it.</p>
+<p>That is somebody else’s result, but what it gives me is a network
+that can work on a hard position and a number to measure against. 64% to
+87% on the hard bands, for 12.8 million puzzles on a gaming card.</p>
+<p>The looped model never commits a cell, every blank is predicted again
+on every round, so everything stays open to revision. That’s the idea
+I’ve been after this whole time. What it doesn’t have is any training on
+wrong digits. Next will be the loop inside the uniform diffusion
+model.</p>
+<hr />
+<p>Lou, <em>Sotaku</em>, 2026. <a
+href="https://github.com/chenglou/sotaku">github.com/chenglou/sotaku</a></p>
+<p>Hard puzzle dataset: <a
+href="https://huggingface.co/datasets/imone/sudoku-hard-v2">HuggingFace
+- imone/sudoku-hard-v2</a></p>
+<p>All code: <a
+href="https://github.com/harry-david-brown">github.com/harry-david-brown</a></p>
+</body>
+</html>

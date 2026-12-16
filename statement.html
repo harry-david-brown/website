@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.10.1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>can a model learn to take a guess back?</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">can a model learn to take a guess back?</h1>
+</header>
+<blockquote>
+<p>WORKING DRAFT, 2026-11-29. Numbers in “Where it stands” are from the
+first of two training runs per model; the second runs agree within a few
+points.</p>
+</blockquote>
+<hr />
+<h2 id="the-problem">The problem</h2>
+<p>Some problems can be solved by deduction alone. Each step follows
+from the last, and you never have to guess.</p>
+<p>Others cannot. At some point nothing is forced. You have to pick
+something, follow it, and be ready to take it back when it turns out
+wrong. Hard Sudoku is like this. So is a large family of scheduling,
+planning and design problems.</p>
+<p>Classical solvers handle this with backtracking: guess, check, undo.
+Neural networks mostly do not, and the reason is in how they produce an
+answer.</p>
+<h2 id="why-todays-models-are-bad-at-it">Why today’s models are bad at
+it</h2>
+<p>A language model writes left to right. Once a token is written it
+stays written. On a Sudoku that means filling the top-left cell before
+it has seen the rest of the board, and never revisiting it.</p>
+<p>Masked diffusion is better. It starts from a blank grid and fills
+cells in whatever order it likes, most certain first. But a filled cell
+is still final. One wrong early cell and everything after it is built on
+a mistake.</p>
+<p>Neither has an undo.</p>
+<h2 id="the-idea">The idea</h2>
+<p>Uniform diffusion trains differently. Alongside the blanks, the model
+is shown grids with some wrong entries in them, and has to learn which
+entries are wrong and what they should be. A model trained that way can,
+in principle, look at its own work and change it.</p>
+<p>The framework I am using is GIDD (von Rütte et al., ICML 2025). It
+mixes blanks with a controlled share of random tokens and adds a
+self-correction step at the end. The paper shows this on text: models
+trained with the random share can improve their own samples, and models
+trained on blanks alone cannot.</p>
+<p>The paper does not test it on problems that need a guess. That is the
+gap this project is in.</p>
+<h2 id="the-mission">The mission</h2>
+<p>Implement GIDD faithfully, and find out whether its self-correction
+is the undo that guess-and-take-back problems need.</p>
+<p>Sudoku is the test bed because it is cheap, every answer can be
+checked exactly, and puzzles come graded by how much guessing a solver
+needs.</p>
+<p>The test is simple to state. Take two models that are identical
+except for the wrong entries in training. If the idea is right, the one
+trained with them should solve more of the puzzles that need guessing,
+and it should be measurably able to repair its own mistakes.</p>
+<h2 id="where-it-stands">Where it stands</h2>
+<p>Both models below are the same small network (about 800 thousand
+parameters, run in a loop, a design borrowed from Cheng Lou’s Sotaku),
+trained on the same 12.8 million puzzles. The only difference is the
+wrong entries.</p>
+<pre><code>Puzzles that need guessing        Trained with wrong entries   Blanks only
+Solved                            59-73%                       30-58%
+Own mistakes it questions         about 1 in 10                fewer than 1 in 50
+Gain from self-correction         up to 5 points               none</code></pre>
+<p>So the controlled comparison goes the way the idea predicts. A second
+pair of models, trained with a different loss, gives the same
+direction.</p>
+<p>Three cautions. It is two training runs per model, on one problem at
+one size. The model still repairs its own mistakes far less often than
+it repairs random ones. And the taking-back happens inside the loop, one
+pass after another. The loop is doing much of that work; what the wrong
+entries change is whether diffusion training keeps the ability or loses
+it. The paper’s separate self-correction step adds only a little on top
+here.</p>
+<h2 id="what-this-is-not">What this is not</h2>
+<p>It is not a better Sudoku solver. Classical solvers finish any 9×9
+puzzle in milliseconds.</p>
+<p>It is a test of one mechanism: whether a model can be trained to take
+a guess back.</p>
+<hr />
+<p>The working journal, with every wrong turn: <a
+href="/">harrydavidbrown.com</a></p>
+<p>Code: <a
+href="https://github.com/harry-david-brown">github.com/harry-david-brown</a></p>
+<p>von Rütte et al., <em>Generalized Interpolating Discrete
+Diffusion</em>, ICML 2025. <a
+href="https://arxiv.org/abs/2503.04482">arxiv.org/abs/2503.04482</a></p>
+</body>
+</html>

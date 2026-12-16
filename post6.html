@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.10.1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>the right model, same wall</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+  </style>
+  <script defer=""
+  src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js"
+  type="text/javascript"></script>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">the right model, same wall</h1>
+</header>
+<hr />
+<p><a href="/post5.html">Post 5</a> ended with a plan: build the model
+the GIDD paper actually describes, check it against masked diffusion,
+then turn on the part that can take back a guess and run it at the hard
+puzzles. I said that if it failed I would at least have a negative
+result about the right model.</p>
+<p>I have a result and it’s worse than “no improvement”, the sampler
+that can revise does worse than the one that can’t.</p>
+<hr />
+<h2 id="what-i-built">what i built</h2>
+<p>I ported from the authors’ reference code rather than from my reading
+of the equations. Same encoder as before (4 layers, 128 dimensions, 839k
+parameters). The four things the old model was missing:</p>
+<ul>
+<li>one output head, a distribution over the true digit</li>
+<li>hybrid noise: mostly blanks, with a share <span
+class="math inline">\(p_u\)</span> of random digits</li>
+<li>the noise level as an input</li>
+<li>samplers that can change any unknown cell, including the paper’s
+self-correction step</li>
+</ul>
+<p>Two additions are mine and not the paper’s. The network is told which
+cells are givens, so it knows which digits to trust. And the sampler
+ends with a clean-up pass, because the paper’s sampler stops with a
+trace of noise still in the grid, which is fine for text and fatal for
+Sudoku.</p>
+<p>Before training anything, 21 checks: the loss weights against the
+paper’s Equation 13, the loss being zero at the right answer, and the
+samplers returning the solution when handed a perfect model.</p>
+<hr />
+<h2 id="stage-1-does-it-reproduce-masked-diffusion">stage 1: does it
+reproduce masked diffusion?</h2>
+<p>The paper says that with <span class="math inline">\(p_u = 0\)</span>
+the whole thing reduces to masked diffusion. So that was the first run:
+500,000 easy puzzles, 20 epochs, then 1,000 easy puzzles neither model
+had seen.</p>
+<table>
+<thead>
+<tr>
+<th>Cells per round</th>
+<th>New code, <span class="math inline">\(p_u = 0\)</span></th>
+<th>Old masked model</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>5</td>
+<td>100.0%</td>
+<td>100.0%</td>
+</tr>
+<tr>
+<td>81 (one shot)</td>
+<td>55.7%</td>
+<td>71.2%</td>
+</tr>
+</tbody>
+</table>
+<p>Iterative decoding matches. One-shot is lower. My best guess is the
+paper’s loss weighting which at <span class="math inline">\(p_u =
+0\)</span> gives almost no weight to nearly blank grids, which is where
+a one-shot solve starts. But I haven’t tested that.</p>
+<h2 id="stage-2-turn-on-the-wrong-digits">stage 2: turn on the wrong
+digits</h2>
+<p>Same training with <span class="math inline">\(p_u = 0.2\)</span>. On
+easy puzzles nothing broke, and the revising sampler got better:</p>
+<table>
+<thead>
+<tr>
+<th>Sampler</th>
+<th><span class="math inline">\(p_u = 0.2\)</span></th>
+<th><span class="math inline">\(p_u = 0\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Confidence, 5 cells per round</td>
+<td>99.8%</td>
+<td>100.0%</td>
+</tr>
+<tr>
+<td>Paper’s sampler, 32 rounds</td>
+<td>95.6%</td>
+<td>89.2%</td>
+</tr>
+<tr>
+<td>Paper’s sampler + self-correction</td>
+<td>96.4%</td>
+<td>n/a</td>
+</tr>
+</tbody>
+</table>
+<p>Looks encouraging.</p>
+<hr />
+<h2 id="the-hard-puzzles">the hard puzzles</h2>
+<p>The <span class="math inline">\(p_u = 0.2\)</span> model, fine-tuned
+on hard puzzles the same way as my best masked model, on 1,000 held-out
+hard puzzles:</p>
+<pre><code>                                Puzzle acc   Cell acc   Avg violations
+Old masked, finetuned, k=1           1.50%        n/a             2.39
+
+New model, confidence k=1            1.10%      38.27%            2.46
+New model, confidence k=5            0.40%      37.59%            4.15
+New model, one-shot                  0.00%      45.87%           25.98
+New model, paper&#39;s sampler (64 rds)  0.00%      35.61%            5.50
+  + self-correction                  0.10%      36.60%            4.15</code></pre>
+<p>With the old sampler, the new model is where the old one was: 11
+puzzles in 1,000 against 15, on different samples. With the sampler it
+was built for, it solves nothing and leaves twice as many violated
+units.</p>
+<p>Two follow-ups on the same 1,000 puzzles, no retraining:</p>
+<ul>
+<li><strong>Confidence ordering, then self-correction:</strong> 1.1% →
+1.3% solved, violations 2.46 → 2.26.</li>
+<li><strong>Four times as many rounds for the paper’s sampler
+(256):</strong> 0.0% solved, 5.39 violations; 4.02 after
+self-correction.</li>
+</ul>
+<hr />
+<h2 id="what-self-correction-did-do">what self-correction did do</h2>
+<p>It’s not nothing. After the paper’s sampler, the correction pass cut
+violations from 5.50 to 4.15 across 1,000 puzzles. The model does find
+and fix some of its own contradictions. It just ends up short of where
+plain confidence-ordered filling already was.</p>
+<hr />
+<h2 id="why-i-think-it-went-backwards">why I think it went
+backwards</h2>
+<p>On hard puzzles, one-shot cell accuracy is about 46%. Every model
+trained lands between 36% and 47% there: autoregressive, masked, and now
+this one. (The two that never learned, post 1’s uniform model and the
+two-head model, sit lower.)</p>
+<p>Revision moves the grid toward what the network believes. If the
+network is wrong about more than half the cells, there is nothing
+reliable to revise toward. A model that can take back a guess is only
+useful if it can tell a good guess from a bad one.</p>
+<p>In post 2 I wrote that masked diffusion “can not backtrack.” The
+missing undo is real. But in a network that gets one pass per decision
+it doesn’t help. An undo needs good judgment, and the judgment here is a
+single pass over a hard position.</p>
+<hr />
+<h2 id="what-i-can-and-cant-say">what I can and can’t say</h2>
+<p>I can say that a faithful small GIDD model, at one noise setting,
+does not beat masked diffusion on hard Sudoku, and that its revising
+sampler does worse than confidence-ordered unmasking.</p>
+<p>I can’t say GIDD fails on Sudoku in general. This is one value of
+<span class="math inline">\(p_u\)</span>, one run, one training recipe,
+and a model about 35 times smaller than the smallest in the paper, which
+itself reports that uniform noise costs small models the most.</p>
+<hr />
+<h2 id="what-comes-next">what comes next</h2>
+<p><a href="https://github.com/chenglou/sotaku">Sotaku</a> reports
+99.12% on a benchmark drawn from this same dataset, balanced across
+difficulty ratings, with a model the same size as mine. It trains on
+hard puzzles first, then it runs the same network many times over before
+settling on an answer.</p>
+<p>It seems like the approach goes at the thing the 46% is pointing to,
+so we’ll test that next.</p>
+<hr />
+<p>Hard puzzle dataset: <a
+href="https://huggingface.co/datasets/imone/sudoku-hard-v2">HuggingFace
+- imone/sudoku-hard-v2</a></p>
+<p>Referenced: von Rütte et al., <em>Generalized Interpolating Discrete
+Diffusion</em>, ICML 2025. <a
+href="https://arxiv.org/abs/2503.04482">arxiv.org/abs/2503.04482</a>.
+Reference code: <a
+href="https://github.com/dvruette/gidd">github.com/dvruette/gidd</a></p>
+<p>Lou, <em>Sotaku</em>, 2026. <a
+href="https://github.com/chenglou/sotaku">github.com/chenglou/sotaku</a></p>
+<p>All code: <a
+href="https://github.com/harry-david-brown">github.com/harry-david-brown</a></p>
+</body>
+</html>
