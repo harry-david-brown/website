@@ -1,127 +1,108 @@
-# What Held Up
-
-> DRAFT, 2026-12-03.
+# uniform noise wins on the hardest puzzles
 
 ---
 
-[Post 10](/post10.html) ended with a result and a list of things I couldn't say. This post goes back over that list. Two of the things I did say were wrong. One thing I said I couldn't claim, I now partly can. And most of what I found in the last three posts had been published by other people this year, which I did not know until I looked.
+So we ended with a result and two things I couldn't say. This post does three things.
 
-It also closes the question these posts have been chasing since Post 2.
+It corrects something I got wrong about the plain looped model. With that fixed, it compares the uniform model against the plain looped model again, and the uniform model wins on the puzzles both find hardest. Then it tries more and less uniform noise.
+
+The models are the three from the last post: plain looped, masked + loop, and uniform + loop, all trained with cross-entropy.
 
 ---
 
-## The looped model does not always settle
+## the plain looped model doesn't always settle
 
-In Post 10 I wrote that Post 9's looped model revises its answer and then settles, and that the model trained on wrong digits keeps churning and breaks easy puzzles when run too long. I read that as a cost of the wrong digits.
+In the last post I said that the plain looped model settles after 16 passes, meaning its answer stops changing. The uniform model didn't settle, and it sometimes moves off an answer it already had right. I assumed that was something uniform noise just did.
 
-Then I trained Post 9's model a second time from a different seed.
+But then I trained the plain looped model again from a different seed.
 
-At sixteen passes, the depth it was trained at, the two runs are the same model: within about three points on every band. Past about thirty-two passes the second run comes apart. At 64 passes it solves 5.6% of the easiest puzzles in the set. At 256 it solves none of anything. It finds the answer and then walks away from it.
+At 16 passes the two seeds are the same model, within about 3 points on every band. Past about 32 passes the second seed comes apart. At 64 passes it solves only 5.6% of the easy puzzles in the set, where the first solves all of them. At 256 it solves almost nothing at any rating.
 
-So drifting off a solved grid is not something the wrong digits cause. Either kind of model can do it once it runs deeper than it was trained, and whether it does is down to the seed.
+So drifting off a solved grid is not something uniform noise intrinsically causes. Either kind of model can do it once it runs longer than it was trained. But which seeds do it I can't predict.
 
-The fix is the one from the end of Post 10: stop when the answer has held still for eight passes. It uses no Sudoku rules. With it, the second run solves every easy puzzle and lands within four points of the first on the hard ones.
+It also means that the plain looped numbers in posts 9 and 10 came from a seed that happened to hold.
 
-Every number below uses the same decoder for every model: up to 256 passes, stop when the answer holds still.
+The fix is the one from the end of the last post, stop when the answer has held still for eight passes. Importantly it uses no Sudoku rules. With it, the second seed solves every easy puzzle and lands within four points of the first on the hard ones. The first seed's numbers don't change.
 
-## Where each one wins
+From here every model is read off the same way, up to 256 passes and stopping when the answer holds still. That's more passes than last post's 64, so the numbers below are higher than the ones there.
 
-With that decoder, two runs each:
+## where each one wins
+
+The last post ended with the uniform model behind the plain looped model. That was one seed of each, at 64 passes. Here are both read off the new way, averaged over two seeds:
 
 ```
-Solved, mean of two runs      Post 9 looped   Wrong digits
-Rating 1-5                    91.6%           90.2%
+Solved, mean of two seeds     Plain looped    Uniform + loop
 Rating 6-20                   64.4%           68.3%
 Rating 21-50                  71.4%           73.1%
 Rating 51-100                 84.2%           79.7%
 Rating >100                   87.9%           77.7%
 ```
 
-Level up to rating 50, behind above it. That is what Post 10 said.
+Level up to rating 50, where the gaps are inside seed noise (2-4 points). Above 50 the plain looped model is ahead, by 5 and 10 points.
 
-The dataset is a mix of collections, though, and they do not behave alike. Splitting by where each puzzle came from:
+There's a question that's been open since post 9, and this table has it too. The rating counts how many times a backtracking solver had to guess, so a higher rating should mean a harder puzzle. But the plain looped model solves 64% at rating 6-20 and 88% above 100. It finds the low ratings hardest. Why?
 
-```
-Solved, run 1 / run 2                  Post 9 looped     Wrong digits
-Forum hardest, rating ~13              52.2 / 48.0       58.0 / 63.2
-Forum hardest 11+, rating ~13          48.4 / 43.6       53.2 / 58.8
-Forum hardest 11+, rating ~34          46.8 / 44.0       54.2 / 59.8
-Main file, rating ~14                  94.4 / 92.2       86.0 / 85.0
-Main file, rating ~117                 92.0 / 89.6       72.4 / 73.0
-Forum hardest, rating ~117             92.4 / 90.2       81.6 / 83.4
-```
+It turns out that the answer is in where the puzzles come from. The dataset is several puzzle collections joined together, and every puzzle is labelled with the collection it came from. Past rating 5 almost all of them come from two. The dataset calls them `forum_hardest_1905` and `01_file1`. Both are lists of hardest known puzzles gathered by people on a Sudoku forum. The first is the bigger one: it is 65% to 83% of every band in the table above. The second is 14% to 34%.
 
-On the low-rated puzzles from the forum "hardest" collections, both wrong-digit runs beat both looped runs, by about ten points. On the main file and on everything rated above 100, both looped runs win, by five to eighteen.
-
-Those low-rated forum puzzles are the hardest thing in the dataset for every model I have. That also answers the question Post 9 left open: why the looped model does worse on ratings 6 to 50 than above 100. It is not the rating. The looped model is flat near 90% on the main file at every rating. The forum puzzles start near 50% and climb past 90% as the rating rises, and the middle bands happen to hold a lot of them. The rating counts a classical solver's backtracks. These collections were picked by people for being hard for people. I don't know why the two disagree in that direction.
-
-So the two models have different strengths that cancel in the totals. It is the first place a diffusion model of mine beats the plain loop, and it is on the puzzles both find hardest. Two runs each, one training budget.
-
-## How many wrong digits
-
-Every model so far used one setting: a fifth of the noise as wrong digits. I had never tried another. Two more nights, one run each:
+The same table, split by collection:
 
 ```
-Solved                    None     0.1      0.2 (two runs)   0.3
-Rating 6-20               18.6%    49.2%    68.3%            66.6%
-Rating 21-50              18.4%    54.4%    73.1%            70.2%
-Rating 51-100             33.2%    64.8%    79.7%            77.6%
-Rating >100               49.4%    65.4%    77.7%            79.6%
+Solved, mean of two seeds     Plain looped    Uniform + loop
 
-Early mistakes fixed,
-rating 6-20               30%      52%      63%              64%
+forum_hardest_1905
+Rating 6-20                   50.1%           60.6%
+Rating 21-50                  62.3%           67.0%
+Rating 51-100                 76.5%           72.7%
+Rating >100                   91.3%           82.5%
+
+01_file1
+Rating 6-20                   93.3%           85.5%
+Rating 21-50                  93.2%           88.6%
+Rating 51-100                 90.7%           82.0%
+Rating >100                   90.8%           72.7%
 ```
 
-Half the wrong digits gets 60 to 70% of the gain. Past 0.2 it is flat. The rate of fixing early mistakes rises and flattens at the same place the solve rate does, which is what Post 10's account of how these models win would predict.
+On `01_file1` the plain looped model is flat, 90-93% at every rating. On `forum_hardest_1905` it climbs from 50% to 91%. So the backwards trend is not in the dataset as a whole, it's inside one collection. In that collection the puzzles with the lowest ratings are the ones the model finds hardest, and in the other collection the rating doesn't make a meaningful difference.
 
-("None" is the blanks-only twin looping without committing. It does better when it commits cells, 30% to 58%, and is still far behind.)
+I don't know why. The rating is the solver's count of its own wrong guesses. A puzzle from that list seems to be hard for a model for some reason. This is the "cliff" we identified in earlier posts.
 
-## Who got there first
+On `forum_hardest_1905` at rating 6-50, the uniform model is 5-10 points ahead, and both of its seeds beat both plain looped seeds. Those are the puzzles that both models find hardest. Above 50 the plain looped model wins. On `01_file1` the plain looped model wins at every rating, by 5-18 points.
 
-Post 8 said I had not found the loop combined with diffusion on this problem, and that I had not searched hard enough to promise nobody had. Before sending any of this to anyone, I searched properly. They had. There is a lot, most of it from this year.
+(There is a third, much smaller forum collection in the dataset. It shows the same thing, the uniform model ahead by about 10 points up to rating 50.)
 
-A group at Google trained a looped denoiser with no timestep input, the same shape as Post 10's model with continuous noise in place of wrong digits, and solves 99.90% of this dataset. Their model is told which cells share a row, column and box. Mine are not. It also stops when its answer holds still.
+So the two models are good at different puzzles, and the uniform model is better at the hardest puzzles. This is the first time a diffusion model of mine beats the plain looped model.
 
-Kornhardt et al. train on grids containing the model's own mistakes, and reject random wrong digits for the reason I gave in Post 10: they are not mistakes the model would make. The idea I floated there was already a paper.
+## how much uniform noise
 
-Ren and Liu show that HRM, the model this dataset was built for, corrupts answers it has already found. That is the drift at the top of this post.
+In GIDD the noise is a mix of masked and uniform noise. For every uniform model so far we set it at 20%. But I hadn't tried any others. So two more training runs, one model at 10% and one at 30%.
 
-Cameron et al. train a looped model on masked targets. It beats its baseline on other tasks and scores 20% on Sudoku against the baseline's 88%. That is Post 10's first table, found independently.
+The columns are the uniform share. 0% is the masked + loop model. 20% is the mean of two seeds and the others are one seed each.
 
-And the two-head model I spent Posts 3 to 5 on, one head to find the wrong cells and one to fix them, is a 2024 paper.
+```
+Solved                    0%       10%      20%      30%
+Rating 6-20               18.6%    49.2%    68.3%    66.6%
+Rating 21-50              18.4%    54.4%    73.1%    70.2%
+Rating 51-100             33.2%    64.8%    79.7%    77.6%
+Rating >100               49.4%    65.4%    77.7%    79.6%
+```
 
-So I am not ahead of anyone. What I have not found elsewhere is narrow: a controlled comparison of wrong digits against blanks in a small looped model, repeated over two seeds and two losses, with a pass-by-pass trace of where the difference comes from, and the split by puzzle source.
+10% gets about 2/3's of the way from 0% to 20%. 30% is no better than 20%. It's within 3 points on every band, inside seed noise. I didn't train a 40% model, so I can't say whether it stays flat past 30% or starts to fall.
 
----
+The last post said the uniform model solves more because, as the loop runs, it goes back and fixes more of its early mistakes. If that's the reason, then across these four models the fixing should rise and level off wherever the solve rate does. If the solve rate climbed while the fixing stayed flat, it would be the wrong reason.
 
-## The verdict
+I measured it the same way as before. Of the cells that are wrong after pass 4, how many are right by the end:
 
-Post 2 made a bet: that a model trained on wrong digits could learn to take a guess back, and that this is what hard puzzles need. Post 5 pinned the bet to one paper, GIDD, and its claim that training on wrong digits lets a model correct itself. Eleven posts in, here is where that stands.
+```
+Rating 6-20               0%       10%      20%      30%
+Early mistakes fixed      30%      52%      63%      64%
+```
 
-**Supported.** Only the models trained on wrong digits repair any of their own mistakes. Every blanks-only model I built repairs almost none.
+So more uniform noise (up to a cap) means more backtracking. This is direct evidence for the core hypothesis that this whole project has been based on.
 
-**Supported, with a condition the paper does not have.** On puzzles that need guessing, wrong digits are worth fourteen to thirty-three points over blanks. But only inside a looped network. With one pass per step, the wrong-digit model was the worse of the two.
-
-**Not supported here.** The paper's loss was not needed and did worse than plain cross-entropy. I can't rule out an error in my port. The paper's note that small models prefer fewer wrong digits went the other way. And its separate self-correction step adds a few points at most; the correcting happens inside the loop.
-
-One thing the paper never claimed, and I once hoped for, also did not happen: wrong digits do not beat a plain looped network trained with no diffusion at all. They draw level, and win on the hardest collection.
-
-That is the end of the GIDD question at this size. Next I am going to implement the Google paper, since it is where this idea has actually been taken furthest, and see what of the above survives in it.
+This goes against one thing in the GIDD paper. On text its smaller models did better with a lower uniform share, but mine did worse.
 
 ---
 
 von Rütte et al., *Generalized Interpolating Discrete Diffusion*, ICML 2025. [arxiv.org/abs/2503.04482](https://arxiv.org/abs/2503.04482)
-
-Drozdova, Sirbu et al., *Diffusion as a Training Curriculum for Timestep-Free Iterative Reasoning*, 2026. [arxiv.org/abs/2609.01449](https://arxiv.org/abs/2609.01449)
-
-Kornhardt et al., *Self-Aware Markov Models for Discrete Reasoning*, 2026. [arxiv.org/abs/2603.16661](https://arxiv.org/abs/2603.16661)
-
-Ren & Liu, *Are Your Reasoning Models Reasoning or Guessing?*, NeurIPS 2026. [arxiv.org/abs/2601.10679](https://arxiv.org/abs/2601.10679)
-
-Cameron et al., *One Step Forward and K Steps Back: Denoising Recursion Models*, ICML 2026.
-
-Liu et al., *Discrete Diffusion with Planned Denoising*, ICLR 2025.
-
-Wang et al., *Hierarchical Reasoning Model*, 2025. [arxiv.org/abs/2506.21734](https://arxiv.org/abs/2506.21734)
 
 Code for this post: [eval/eval_by_difficulty.py](https://github.com/harry-david-brown/sudoku-diffusive-uniform/blob/main/eval/eval_by_difficulty.py), [train/looped_gidd_sudoku.py](https://github.com/harry-david-brown/sudoku-diffusive-uniform/blob/main/train/looped_gidd_sudoku.py), in [sudoku-diffusive-uniform](https://github.com/harry-david-brown/sudoku-diffusive-uniform)

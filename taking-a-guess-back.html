@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.10.1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>can a model learn to take a guess back?</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">can a model learn to take a guess back?</h1>
+</header>
+<hr />
+<h2 id="the-problem">the problem</h2>
+<p>Some problems can be solved by deduction alone. Each step follows
+from the last and nothing ever has to be guessed.</p>
+<p>Others can’t. At some point no step is forced, so you pick one,
+follow it, and take it back if it leads to a contradiction. Hard Sudoku
+is like this, and so are many scheduling, planning and design problems.
+Classical solvers handle it with backtracking: guess, check, undo.</p>
+<p>Neural networks mostly don’t, and the reason is in how they produce
+an answer. A language model writes left to right and never changes a
+token once it’s written. A masked diffusion model fills cells in any
+order it likes, but a filled cell is final there too. In both, one wrong
+early choice stays in the answer and everything after is built on
+it.</p>
+<h2 id="terms">terms</h2>
+<p><strong>diffusion model</strong>: take a solved grid, corrupt some of
+the cells that weren’t given, and train the network to recover the
+solution. The kinds of corruption are what this project compares.</p>
+<ul>
+<li><strong>Masked noise</strong> replaces a cell with a blank.</li>
+<li><strong>Uniform noise</strong> replaces a cell with a digit drawn
+uniformly at random, so the model sees grids with wrong digits in
+them.</li>
+<li><strong>GIDD</strong> (von Rütte et al., ICML 2025) mixes the two.
+Its parameter, the <strong>uniform share</strong>, is the probability
+that a cell holds a random digit at the midpoint of the noise schedule.
+It falls to zero at both ends of the schedule. A share of 0% is masked
+diffusion. I tend to use the term “uniform diffusion” or “uniform model”
+to refer to this hybrid model that mixes the two noise types, in
+comparison to strict “masked diffusion”.</li>
+</ul>
+<p>A <strong>looped network</strong> runs the same layers many times on
+one puzzle. Each run is a <strong>pass</strong>. After every pass it has
+a prediction for every cell that wasn’t given, and that prediction is
+fed into the next pass. Nothing is ever fixed in place, so any cell can
+change on any pass.</p>
+<p>A puzzle’s <strong>rating</strong> is the number of times a standard
+backtracking solver had to guess to solve it. A puzzle <strong>needs
+guessing</strong> if its rating is above zero.</p>
+<h2 id="the-hypothesis">the hypothesis</h2>
+<p>The GIDD paper shows, on text, that a model trained with a uniform
+share can improve its own samples and a model trained with masked noise
+alone can’t. It doesn’t test problems that need guessing.</p>
+<p>The hypothesis is that it carries over. Take two models that differ
+only in the noise they were trained with, masked for one and a uniform
+share for the other. Then:</p>
+<ol type="1">
+<li>the uniform model solves more of the puzzles that need guessing,
+and</li>
+<li>the uniform model changes its own wrong cells to right ones more
+often than the masked model does.</li>
+</ol>
+<p>Sudoku is the test because it’s cheap, every answer can be checked
+exactly, and every puzzle has a rating.</p>
+<h2 id="setup">setup</h2>
+<p><strong>Network.</strong> Four transformer layers, about 800 thousand
+parameters, run as a looped network with 16 passes in training. The
+design is from Cheng Lou’s Sotaku. Each cell’s input says whether the
+cell was given.</p>
+<p><strong>Data.</strong> Sudoku-Extreme (Wang et al., 2025): 3.8
+million training puzzles and a test file of 422,786.</p>
+<p><strong>Training.</strong> 12.8 million puzzle presentations per
+model, on a consumer RTX 2060, with a cross-entropy loss on every cell
+that wasn’t given. The masked model has a uniform share of 0% and the
+uniform model 20%. Nothing else differs between them.</p>
+<p><strong>Solving.</strong> Every model is run the same way. It starts
+with every cell that wasn’t given blank, and loops for up to 256 passes,
+stopping early once its answer has been the same for 8 passes. No Sudoku
+rules are used and nothing is tuned.</p>
+<p><strong>Seeds.</strong> Each of the two models was trained twice.
+Numbers are the mean of the two unless I specify otherwise.</p>
+<h2 id="results">results</h2>
+<p>The three rows of the table are measured like this.</p>
+<ul>
+<li><strong>Puzzles solved</strong> is the share solved exactly, out of
+2,000 drawn at random from the test file.</li>
+<li><strong>Early mistakes fixed</strong> is, of the cells a model has
+wrong after pass 4, the share it has right at the end of 64 passes. The
+range is over four bands of rating, from 6-20 up to over 100.</li>
+<li><strong>Own mistakes questioned</strong> comes from showing a model
+a finished grid of its own that has mistakes in it. It’s the share of
+those mistakes to which the model gives low probability. This row is
+from one seed.</li>
+</ul>
+<pre><code>                                   Masked           Uniform
+Puzzles solved                     41.8%            79.8%
+Early mistakes fixed               30-56%           63-76%
+Own mistakes questioned            about 2%         21-25%</code></pre>
+<p>Both parts of the hypothesis hold. The uniform model solves 38 points
+more of the test file, and it fixes its own early mistakes at roughly
+twice the rate.</p>
+<p>Four things support reading it that way.</p>
+<p><strong>It repeats across seeds.</strong> The two seeds of each model
+are within four points of each other on every band of rating, against a
+gap between the models of 28 to 55 points.</p>
+<p><strong>It holds under a second loss.</strong> I trained the same two
+models with the GIDD paper’s own loss in place of cross-entropy. Both
+score lower, and the uniform model is still far ahead: 44% against 1% on
+ratings 6-20.</p>
+<p><strong>It follows the uniform share.</strong> At a share of 0%, 10%,
+20% and 30%, the solve rate on ratings 6-20 is 19%, 49%, 68% and 67%,
+and the share of early mistakes fixed is 30%, 52%, 63% and 64%. The two
+rise together and level off together. I didn’t train above 30%.</p>
+<p><strong>The gain comes after the first passes.</strong> After pass 4
+the two models have about the same share of cells right. From there the
+masked model’s answer mostly stops changing and the uniform model’s
+keeps improving.</p>
+<h2 id="what-the-results-dont-show">what the results don’t show</h2>
+<p><strong>That uniform noise is what teaches revision.</strong> A third
+model, the same looped network trained on the bare puzzle with no
+diffusion at all, also fixes its early mistakes (55% on ratings 6-20).
+On the test file it’s level with the uniform model, 77.7% against 79.8%.
+By rating it’s ahead above 50. The uniform model is ahead by 13 points
+on puzzles with 22 clues or fewer, 68.2% against 55.0%. What the results
+do show is narrower, masked diffusion training takes away most of the
+loop’s revising, and a uniform share keeps it.</p>
+<p><strong>That a loop is needed.</strong> With one pass per step in
+place of the loop, my uniform model did worse than its masked twin. The
+ETH models below aren’t looped and their uniform model wins.</p>
+<p><strong>That the GIDD loss matters.</strong> In my implementation
+cross-entropy did better. I haven’t ruled out an error in my
+implementation of the paper’s loss.</p>
+<p><strong>That masked training can’t be rescued.</strong> I compared
+the two kinds of training under one way of solving, not each under its
+best. Zhou et al. (2026) take a masked model from 20% to 94% on hard
+Sudoku by re-masking random cells while it solves. My masked models
+weren’t run that way.</p>
+<p><strong>That revision is the cause.</strong> The solve rate and the
+revising move together, which is what the hypothesis predicts, but I
+haven’t intervened on one to see the other change. Wang and Chen (2026)
+give a different account, in which uniform noise carries information
+over a wider range of noise levels than masked noise, and that would
+produce a gain with no revising at all.</p>
+<p><strong>That the model is particularly good at it.</strong> Shown its
+own finished grid, the uniform model fixes 6% to 9% of its mistakes. It
+fixes about 90% of wrong digits placed at random. The model is fairly
+confident in its final answers. This does imply that the guesses that
+the model does submit are at least plausible. Compared to random wrong
+digits, which almost certainly violate obvious constraints.</p>
+<p><strong>Anything beyond one problem at one model size.</strong></p>
+<h2 id="published-work">published work</h2>
+<p>This comparison has since been published at a much larger size.
+Casado Noguerales, von Rütte et al. (<em>Binary Discrete Diffusion</em>,
+October 2026) train 43-million-parameter models on the same dataset,
+five seeds each, and report 95.5% for uniform noise and 88.0% for masked
+on their test set. Scored on their two test sets, my uniform model
+solves 84% and 76% as many puzzles as theirs. The direction is the same,
+and the gap between uniform and masked is about five times larger at my
+size, 38 points against 7.5.</p>
+<p>Zhang et al. (<em>Corrective Diffusion Language Models</em>, first
+posted December 2025) showed that mixing uniform noise into a masked
+language model teaches it to tell wrong tokens from right ones, mainly
+on code.</p>
+<p>What this project adds to those two:</p>
+<ul>
+<li>the comparison inside a looped network at a very small size, where
+the effect is large</li>
+<li>the pass-by-pass record of where the gain comes from</li>
+<li>the uniform share varied from 0% to 30%</li>
+<li>results by rating and by the collection each puzzle came from</li>
+</ul>
+<p>Other work that bears on the results:</p>
+<ul>
+<li>Looped networks trained with noise do far better than mine on this
+dataset: 99.90% with continuous noise (Drozdova, Sirbu et al., 2026),
+and 99.4% with a learned energy and 1.8 million parameters (Chen et al.,
+2026).</li>
+<li>Cameron et al. (ICML 2026) also find that masked training hurts a
+looped network on Sudoku, 20% against their baseline’s 88%. A variant of
+theirs that carries its state forward recovers to 86%.</li>
+<li>Kornhardt et al. (2026) train on a model’s own errors in place of
+random ones.</li>
+<li>Ren and Liu (NeurIPS 2026) document looped models leaving correct
+answers when run for many passes. I saw the same, which is what the
+stopping rule is for.</li>
+</ul>
+<h2 id="what-this-is">what this is</h2>
+<p>A test of one mechanism, whether a model can be trained to take a
+guess back. On this problem, at this size, training with a uniform share
+does that, whereas masked training doesn’t, and a separate group has
+found the same at fifty times the size.</p>
+<hr />
+<p>The working journal: <a href="/">harrydavidbrown.com</a></p>
+<p>Code and trained models: <a
+href="https://github.com/harry-david-brown/sudoku-diffusive-uniform">github.com/harry-david-brown/sudoku-diffusive-uniform</a></p>
+<p>von Rütte et al., <em>Generalized Interpolating Discrete
+Diffusion</em>, ICML 2025. <a
+href="https://arxiv.org/abs/2503.04482">arxiv.org/abs/2503.04482</a></p>
+<p>Casado Noguerales, von Rütte, Schölkopf, Hofmann and Raoufi,
+<em>Binary Discrete Diffusion: Candidate-Set Diffusion for Logic and
+Planning Tasks</em>, 2026. <a
+href="https://arxiv.org/abs/2610.28543">arxiv.org/abs/2610.28543</a></p>
+<p>Drozdova, Sirbu et al., <em>Diffusion as a Training Curriculum for
+Timestep-Free Iterative Reasoning</em>, 2026. <a
+href="https://arxiv.org/abs/2609.01449">arxiv.org/abs/2609.01449</a></p>
+<p>Cameron et al., <em>One Step Forward and K Steps Back: Denoising
+Recursion Models</em>, ICML 2026. <a
+href="https://arxiv.org/abs/2604.18839">arxiv.org/abs/2604.18839</a></p>
+<p>Kornhardt et al., <em>Self-Aware Markov Models for Discrete
+Reasoning</em>, 2026. <a
+href="https://arxiv.org/abs/2603.16661">arxiv.org/abs/2603.16661</a></p>
+<p>Zhang et al., <em>Corrective Diffusion Language Models</em>, NeurIPS
+2026. <a
+href="https://arxiv.org/abs/2512.15596">arxiv.org/abs/2512.15596</a></p>
+<p>Chen et al., <em>Energy-Based Reasoners: Your Recurrent Reasoner
+Should Be an Energy-Based Model</em>, 2026. <a
+href="https://arxiv.org/abs/2611.08977">arxiv.org/abs/2611.08977</a></p>
+<p>Zhou, Wu and Zanette, <em>Random Remasking Scales Masked Diffusion
+Inference</em>, 2026. <a
+href="https://arxiv.org/abs/2610.30744">arxiv.org/abs/2610.30744</a></p>
+<p>Wang and Chen, <em>Parallelism, critical windows, and separations
+among diffusion language models</em>, 2026. <a
+href="https://arxiv.org/abs/2609.20539">arxiv.org/abs/2609.20539</a></p>
+<p>Ren &amp; Liu, <em>Are Your Reasoning Models Reasoning or
+Guessing?</em>, NeurIPS 2026. <a
+href="https://arxiv.org/abs/2601.10679">arxiv.org/abs/2601.10679</a></p>
+<p>Wang et al., <em>Hierarchical Reasoning Model</em>, 2025. <a
+href="https://arxiv.org/abs/2506.21734">arxiv.org/abs/2506.21734</a></p>
+<p>Lou, <em>Sotaku</em>, 2026. <a
+href="https://github.com/chenglou/sotaku">github.com/chenglou/sotaku</a></p>
+</body>
+</html>

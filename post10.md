@@ -1,4 +1,4 @@
-# the loop inside the diffusion
+# the loop inside diffusion
 
 ---
 

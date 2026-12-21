@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.10.1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>the same experiment, fifty times bigger</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">the same experiment, fifty times bigger</h1>
+</header>
+<hr />
+<p>This whole project started from the GIDD paper by Dimitri von Rütte
+and others at ETH Zurich. It showed that a model trained with uniform
+noise can go back and fix its own samples, and in a blog post this
+February von Rütte used Sudoku as an example of a problem where that
+should matter. So I tested it.</p>
+<p>I figured his group was probably working on the same thing, and they
+were. In October they posted a paper that trains diffusion models on the
+exact same dataset I’ve been using since post 2 (they call it
+Sudoku-Extreme) and compares masked noise against uniform noise. I found
+it after I already had my own results.</p>
+<p>So this post is my results next to theirs. Uniform beats masked for
+both of us. My uniform model solves about 80% as many puzzles as theirs,
+with a network 50x smaller. After that I go through what’s the same
+between the two experiments and what’s different.</p>
+<hr />
+<h2 id="what-they-did">what they did</h2>
+<p>The paper is really about a third kind of noise. In masked diffusion
+a noisy cell is blank. In uniform diffusion it holds a random digit. In
+theirs it holds a set of candidates, “one of 2, 7 or 9”, and the model
+adds and removes candidates as it goes. That’s their contribution and
+it’s a cool idea.</p>
+<p>They report two numbers for each. The first is how much of their test
+set it solves. Their test set is about half of the dataset’s test file,
+and they use the other half for tuning. The second is how much it solves
+of the boards with 22 clues or fewer, which they use as their hard
+set.</p>
+<pre><code>Solved                  Whole file     22 clues or fewer
+Masked                  88.0%          76.1%
+Uniform                 95.5%          89.8%
+Candidate sets          96.3%          92.7%</code></pre>
+<p>Uniform beats masked by 7.5 points on the whole file, and by nearly
+14 points on the hardest puzzles. The five seeds agree to within a
+fraction of a point.</p>
+<h2 id="my-models-on-their-test">my models on their test</h2>
+<p>They score their half of the test file and the low clue boards in it.
+I’ve been scoring by rating band, with the same number of puzzles from
+every band.</p>
+<p>So to compare them I scored my models their way. 2,000 puzzles drawn
+at random from the whole file, and 2,000 of the puzzles with 22 clues or
+fewer. So it isn’t the identical set of puzzles, but it’s drawn from the
+same pool. Each of my numbers is the mean of two seeds, read off the
+same way as in the last post.</p>
+<pre><code>                              Whole file     22 clues or fewer
+Mine, 0.8M parameters
+  Masked + loop               41.8%          37.8%
+  Uniform + loop              79.8%          68.2%
+  Plain looped                77.7%          55.0%
+Theirs, 43M parameters
+  Masked                      88.0%          76.1%
+  Uniform                     95.5%          89.8%</code></pre>
+<p>Their model is 50x the size of mine and saw 40x the training. My
+uniform model solves 79.8% of the whole file against their 95.5%, and
+68.2% of the low clue puzzles against 89.8%. That’s 84% and 76% of their
+solve rates. It fails about 4.5x as often on the whole file, and about
+3x as often on the low clue puzzles, which is a less flattering way of
+saying the same thing.</p>
+<p>But it’s roughly the same proportional result. Masked against uniform
+on the same dataset, and uniform wins both times.</p>
+<h2 id="what-is-the-same">what is the same</h2>
+<p>We use the same dataset and make the same comparison, one network
+trained twice with only the noise changed.</p>
+<p><strong>They had to tell the model which cells were givens.</strong>
+Without that, they say, the uniform model didn’t train at all, because a
+clue looks the same as a cell holding noise. My early uniform models
+didn’t have it and solved nothing. The first model that showed
+improvement was the one which added this.</p>
+<p><strong>Nothing is final for them either.</strong> Their best results
+come from samplers that go back and renoise cells that were already
+filled in, then predict them again. That’s extremely similar to what my
+model does when it loops, nothing is written down between passes and
+every cell stays open. Though not literally equivalent, we can say it’s
+equipotent.</p>
+<h2 id="whats-different">what’s different</h2>
+<p><strong>Size.</strong> Their network is 43 million parameters and
+mine is 800 thousand, and theirs saw 512 million presentations compared
+to my 12.8 million.</p>
+<p><strong>Their uniform model is pure uniform.</strong> It’s trained on
+uniform noise alone. Mine is GIDD’s mix, mostly masked noise with a 20%
+uniform share.</p>
+<p><strong>They tune how each model is run.</strong> A diffusion model
+has settings for how it solves a puzzle, separate from how it was
+trained. They search for the best settings for each kind of noise, and
+again for the low clue puzzles. With the plain untuned sampler their
+uniform model solves 76.7% and their masked model 70.3%, and the tuning
+is what gets uniform to 95.5%. I use one fixed procedure for all of my
+models with nothing tuned, and my uniform model solves 79.8%. Which is
+slightly better than their base model.</p>
+<p><strong>They train with a diffusion loss.</strong> Theirs comes out
+of the diffusion math, the same kind of loss GIDD uses. My main models
+use cross-entropy, and in post 10 the ones I trained with GIDD’s loss
+did worse.</p>
+<p><strong>They augment the training puzzles.</strong> Each puzzle also
+gets shown with its digits relabelled and the board flipped or rotated.
+I trained on the puzzles as they were.</p>
+<p><strong>The loop is not strictly necessary.</strong> In post 7 my
+one-pass uniform model did worse than its masked twin, and uniform only
+started winning for me inside the loop, which made it look like uniform
+noise always needs one. Their model is not looped, it makes one pass per
+step, but uniform wins anyway. So what uniform noise needs is not a
+loop, it looks like it just needs enough computation. They get that from
+a big network and 256 steps. At the moment I try to get it from running
+four small layers over and over.</p>
+<p>That fits a paper I cited back in post 8: uniform diffusion needs a
+bigger model than masked diffusion to do as well. My one-pass model was
+the smallest thing in this whole comparison, so it was never going to
+show it.</p>
+<p><strong>The gap is five times bigger.</strong> Uniform beats masked
+by 7.5 points for them and by 38 for me. At 43 million parameters a
+masked model is somewhat behind. At 800 thousand it barely works. It
+looks like a big model can absorb most of whatever masked training
+costs, and a small one can’t.</p>
+<h2 id="uniform-against-the-plain-loop-on-their-test-sets">uniform
+against the plain loop, on their test sets</h2>
+<p>The table further up has a row for my plain looped model, the one
+with no diffusion in it. Their paper doesn’t have anything like it. But
+scoring it on their two test sets gives a second look at what post 11
+found.</p>
+<p>In post 11 the two models were level up to rating 50, the plain
+looped model was ahead above that, and the uniform model was ahead on
+the puzzles both find hardest, the low rated ones from
+<code>forum_hardest_1905</code>.</p>
+<p>Their test sets say the same thing. On the whole file the two models
+are level, 79.8% against 77.7%, which is inside seed noise. On the low
+clue puzzles the uniform model is ahead by 13 points, 68.2% against
+55.0%, and both of its seeds beat both plain looped seeds.</p>
+<p>That’s because their low clue set is mostly those same puzzles. More
+than half of it comes from <code>forum_hardest_1905</code>, with a
+median rating of 15.</p>
+<h2 id="what-this-adds-to-theirs">what this adds to theirs</h2>
+<p>Masked against uniform with only the noise changed is their result
+now, with five seeds. There’s also an earlier paper, first posted in
+December 2025 by Zhang et al., mixes uniform noise into a masked model
+and shows that the model learns to tell wrong tokens from right ones and
+fix them. It is mostly about code, with a small Sudoku experiment at the
+back. That was a year before mine.</p>
+<p>What I have that those two don’t:</p>
+<ul>
+<li>the same comparison inside a looped network, at a size where the gap
+is too big to miss</li>
+<li>the pass-by-pass trace from post 10, which shows where the gain
+comes from: the model going back and fixing its own early mistakes</li>
+<li>the uniform share tried at 0%, 10%, 20% and 30%, with the solve rate
+rising and then levelling off</li>
+<li>the split by rating and by collection</li>
+</ul>
+<p>There’s more related work than these two papers, and I go into it in
+this <a href="/taking-a-guess-back.html">post</a>.</p>
+<hr />
+<h2 id="the-whole-thing-start-to-finish">the whole thing, start to
+finish</h2>
+<p>In post 1 trained a uniform model on easy puzzles and it solved none.
+In posts 3 to 5 I built a version of it that turned out not to be the
+method at all. In post 6 I built the real one but it did no better than
+masked. In post 7 I found a cliff, past a certain difficulty no one-pass
+model of mine solved anything, whatever I trained it on. In post 8 I
+found why, one pass through a small network gets 46% of the cells on a
+hard puzzle, and the rest has to come from going round again. In post 9
+I tested the plain loop and it got past the cliff. In post 10 I put
+uniform noise inside the loop, and for the first time it beat masked. In
+post 11 I repeated it with second seeds and found the puzzles where the
+uniform model beats a plain loop.</p>
+<p>The idea was that a model trained on uniform noise can learn to take
+a guess back, and hard puzzles need that. Here is where that stands.</p>
+<p><strong>Supported, twice.</strong> On puzzles that need guessing,
+uniform noise beats masked noise. In my model it’s worth 38 points on
+the whole file and 30 on the low clue puzzles. In ETH’s model, fifty
+times the size, it’s worth 7.5 and 14 (table earlier in this post).</p>
+<p><strong>Supported.</strong> When shown a finished grid with their own
+mistakes in it, only the models trained on uniform noise question any of
+them. The masked models question almost none.</p>
+<p><strong>Not supported here.</strong> The GIDD paper’s loss was not
+needed and did worse than cross-entropy. It’s either an error in my port
+or in trying to apply to my architecture. Its smaller models preferring
+a lower uniform share went the other way for me. And its separate
+self-correction step adds a few points at most. The majority of the
+correcting happens inside the loop.</p>
+<p><strong>Did not happen.</strong> I hoped the uniform model would beat
+the plain looped network trained with no diffusion at all. But overall
+it didn’t. The two are level on the whole file, and the plain looped
+model is generally ahead. But the uniform model wins on the puzzles both
+find hardest, by 10-13 points.</p>
+<hr />
+<p>Casado Noguerales, von Rütte, Schölkopf, Hofmann and Raoufi,
+<em>Binary Discrete Diffusion: Candidate-Set Diffusion for Logic and
+Planning Tasks</em>, 2026. <a
+href="https://arxiv.org/abs/2610.28543">arxiv.org/abs/2610.28543</a></p>
+<p>Zhang et al., <em>Corrective Diffusion Language Models</em>, NeurIPS
+2026. <a
+href="https://arxiv.org/abs/2512.15596">arxiv.org/abs/2512.15596</a></p>
+<p>von Rütte et al., <em>Generalized Interpolating Discrete
+Diffusion</em>, ICML 2025. <a
+href="https://arxiv.org/abs/2503.04482">arxiv.org/abs/2503.04482</a></p>
+<p>von Rütte et al., <em>Scaling Behavior of Discrete Diffusion Language
+Models</em>, ICLR 2026. <a
+href="https://arxiv.org/abs/2512.10858">arxiv.org/abs/2512.10858</a></p>
+<p>Drozdova, Sirbu et al., <em>Diffusion as a Training Curriculum for
+Timestep-Free Iterative Reasoning</em>, 2026. <a
+href="https://arxiv.org/abs/2609.01449">arxiv.org/abs/2609.01449</a></p>
+<p>Code for this post: <a
+href="https://github.com/harry-david-brown/sudoku-diffusive-uniform/blob/main/eval/eval_by_difficulty.py">eval/eval_by_difficulty.py</a>,
+in <a
+href="https://github.com/harry-david-brown/sudoku-diffusive-uniform">sudoku-diffusive-uniform</a></p>
+</body>
+</html>
