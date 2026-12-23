@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>sudoku discrete diffusion visualized</title>
+<meta name="description" content="Two small diffusion models solving Sudoku in your browser. Plant a wrong digit and see which one takes it back.">
+<style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+
+    /* The demo */
+    :root { --ink: #1a1a1a; --rule: #ccc; --clue: #f0f0f0; --wrong: #c4261d; --yours: #1f55c4; }
+    .w { color: var(--wrong); text-decoration: underline; }
+    .y { color: var(--yours); font-weight: bold; }
+    #demo { margin: 2em 0; hyphens: manual; font-variant-numeric: lining-nums tabular-nums; }
+    #demo * { box-sizing: border-box; }
+    #demo p { margin: 0; }
+    #demo button, #demo select { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--ink); border-radius: 0; padding: 3px 10px; min-height: 34px; cursor: pointer; }
+    #demo button:hover:not(:disabled) { background: var(--clue); }
+    #demo button:disabled { color: #757575; border-color: var(--rule); cursor: default; }
+    #demo :focus-visible { outline: 3px solid var(--yours); outline-offset: 2px; }
+    #demo #run { min-width: 72px; font-weight: bold; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    #controls { margin-top: 10px; }
+    #level { min-width: 0; max-width: 100%; }
+    #scrub { flex: 1; min-width: 100px; margin: 0; accent-color: var(--ink); height: 34px; }
+    #passno { min-width: 4em; }
+
+    .boards, .hist { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .boards { margin: 18px 0 16px; }
+    #demo h3 { font-size: 1em; margin: 0 0 6px; }
+    .grid { display: grid; grid-template: repeat(9, minmax(0, 1fr)) / repeat(9, minmax(0, 1fr)); aspect-ratio: 1; border: 2px solid var(--ink); touch-action: manipulation; }
+    #demo .c { font-size: 18px; line-height: 1; min-height: 0; padding: 0; border: 0; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); position: relative; }
+    #demo .c:nth-child(3n) { border-right: 2px solid var(--ink); }
+    #demo .c:nth-child(9n) { border-right: 0; }
+    #demo .c:nth-child(n+19):nth-child(-n+27), #demo .c:nth-child(n+46):nth-child(-n+54) { border-bottom: 2px solid var(--ink); }
+    #demo .c:nth-child(n+73) { border-bottom: 0; }
+    #demo .c.clue { background: var(--clue); font-weight: bold; }
+    #demo .c.planted { box-shadow: inset 0 0 0 2px var(--yours); }
+    #demo .c.planted.asis span { color: var(--yours); font-weight: bold; }
+    #demo .c.bad span { color: var(--wrong); text-decoration: underline; }
+    #demo .c.sel::after { content: ""; position: absolute; inset: -1px; outline: 2px solid var(--ink); z-index: 1; pointer-events: none; }
+    #demo .c:focus-visible { outline: none; }
+    #demo .c:focus-visible::after { outline-color: var(--yours); }
+    #demo .status { min-height: 3em; margin-top: 8px; }
+
+    #cell { border-top: 1px solid var(--ink); padding-top: 14px; }
+    #demo #where { margin-bottom: 8px; }
+    #digits { gap: 4px; }
+    #demo #digits button { width: 34px; padding: 0; }
+    #demo #digits button.on { background: var(--yours); border-color: var(--yours); color: #fff; }
+    #demo #digits #remove { width: auto; padding: 0 10px; margin-left: 4px; }
+    #demo #histnote { margin-top: 14px; }
+    .hist { margin-top: 12px; }
+    .hist canvas { display: block; width: 100%; height: 162px; }
+    #rates th, #rates td { text-align: left; }
+    @media (max-width: 600px) {
+      .boards { grid-template-columns: 1fr; gap: 16px; }
+      .hist { grid-template-columns: 1fr; gap: 14px; }
+      #demo .status { min-height: 1.5em; }
+      #demo #digits button { width: calc((100% - 32px) / 9); }
+      #demo #digits #remove { margin: 4px 0 0; }
+    }
+  </style>
+</head>
+<body>
+
+<header id="title-block-header">
+<h1 class="title">sudoku discrete diffusion visualized</h1>
+</header>
+<hr />
+<p>These are two diffusion models running on sudoku. Each was trained by corrupting solved puzzles and learning to recover the solution.</p>
+<p><b>Masked noise</b> blanks cells out. <b>Uniform noise</b> mixes in random digits as well, so the model has seen puzzles with mistakes in them.</p>
+<p>Below I’ve planted <span class="y">one wrong digit</span> in an empty cell. Press run and see what each model does with it. You can also try planting your own.</p>
+
+<section id="demo" aria-label="Demo">
+  <div class="row">
+    <label for="level">puzzle</label>
+    <select id="level"></select>
+    <button id="next">another puzzle</button>
+  </div>
+  <div class="row" id="controls">
+    <button id="run" disabled>run</button>
+    <button id="step" disabled>one pass</button>
+    <button id="reset" disabled>clear my digits</button>
+    <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Pass">
+    <span id="passno">pass 0</span>
+  </div>
+  <div class="boards">
+    <div><h3>masked noise</h3><div class="grid" id="b0" role="group" aria-label="Masked noise model’s grid"></div><p class="status" id="s0" aria-live="polite"></p></div>
+    <div><h3>uniform noise</h3><div class="grid" id="b1" role="group" aria-label="Uniform noise model’s grid"></div><p class="status" id="s1" aria-live="polite"></p></div>
+  </div>
+  <div id="cell">
+    <p id="where"></p>
+    <div class="row" id="digits" role="group" aria-label="Plant a digit in the selected cell"></div>
+    <p id="histnote"></p>
+    <div class="hist"><canvas id="h0" role="img"></canvas><canvas id="h1" role="img"></canvas></div>
+  </div>
+</section>
+
+<h2>how to read it</h2>
+<p>Each model is one small network run over and over on the same puzzle. Each run is a pass. After every pass it has a guess for every empty cell, and those guesses are fed into the next pass, so any cell can still change. It stops when its answer has been the same for 8 passes.</p>
+<p>The passes aren’t diffusion steps. The noise level stays fixed, and this is the network’s loop inside a single denoising step, which is how I run these models in <a href="/taking-a-guess-back.html">the write-up</a>.</p>
+<p>A faint digit is one the model isn’t sure about. A <span class="w">red</span> digit is wrong. The models don’t get to see the colours, and nothing in the page checks Sudoku rules for them. They’re told which digits are clues and which aren’t, so they both know that yours isn’t a clue.</p>
+
+<h2>why the masked model doesn't fix your planted digit</h2>
+<p>In training every digit the masked model was shown was correct. The only thing it ever had to do was fill in blanks, so it learned that a digit on the grid can be trusted, and it builds the rest of its answer around yours.</p>
+<p>The uniform model was trained with a uniform share of 20%, which means that halfway through the noise schedule a fifth of the non-clue cells it saw held a random digit. It had to learn to check a digit against the rest of the grid before using it.</p>
+
+<h2>how often it works</h2>
+<p>I ran both models on 400 random test puzzles from each group in the menu, first with nothing planted and then with one wrong digit planted in a random empty cell. The digit never clashes with a clue. A puzzle’s rating is the number of times a standard backtracking solver had to guess to solve it. The numbers are the share of puzzles solved exactly, averaged over two seeds of each model. The page runs the first seed.</p>
+<table id="rates">
+<thead>
+<tr><th rowspan="2">rating</th><th colspan="2">masked noise</th><th colspan="2">uniform noise</th></tr>
+<tr><th>nothing planted</th><th>one planted</th><th>nothing planted</th><th>one planted</th></tr>
+</thead>
+<tbody>
+<tr><td>0, 17 clues</td><td>94%</td><td>0%</td><td>99%</td><td>98%</td></tr>
+<tr><td>1 to 5</td><td>74%</td><td>1%</td><td>91%</td><td>88%</td></tr>
+<tr><td>6 to 20</td><td>17%</td><td>0%</td><td>67%</td><td>64%</td></tr>
+</tbody>
+</table>
+
+<h2>what this doesn’t show</h2>
+<p>Taking back a digit you planted is easier than taking back its own. When I show the uniform model a finished grid with its own mistakes in it, it fixes 6% to 9% of them. My guess is that its own mistakes fit with the rest of its answer, and a planted digit usually doesn’t.</p>
+<p>The masked model does fix a planted digit when most of the grid around it is already filled in correctly. It keeps the digit when the grid is mostly empty, which is how every puzzle here starts.</p>
+<p>The puzzle that loads first is one I picked because it shows the difference clearly. Both models solve it when nothing is planted, and only the uniform model solves it with the digit. The rest are random draws from the test set, so you’ll see the uniform model fail on some of them too.</p>
+
+<h2>more</h2>
+<p>The full write-up is <a href="/taking-a-guess-back.html">can a model learn to take a guess back?</a> The code and trained models are on <a href="https://github.com/harry-david-brown/sudoku-diffusive-uniform">github</a>.</p>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const NAMES = ['masked', 'uniform'], MAX = 256, HOLD = 8;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let E, data, puzzle, answer, planted = new Map(), sel = 0, pass = 0, timer = null;
+let runs;                 // per model: probs[k] and grid[k] after pass k, same = passes unchanged, done
+const last = m => runs[m].grid.length - 1;
+const at = m => Math.min(pass, last(m));
+const furthest = () => Math.max(last(0), last(1));
+const allDone = () => runs[0].done && runs[1].done;
+
+// ── model ──
+async function bytes(name) {
+  if (window.INLINE) return Uint8Array.from(atob(window.INLINE[name]), c => c.charCodeAt(0));
+  const r = await fetch(name);
+  if (!r.ok) throw new Error(name + ' ' + r.status);
+  return new Uint8Array(await r.arrayBuffer());
+}
+async function loadModels() {
+  const [wasm, ...weights] = await Promise.all(['engine.wasm', 'masked.bin', 'uniform.bin'].map(bytes));
+  E = (await WebAssembly.instantiate(wasm, {})).instance.exports;
+  if (E._initialize) E._initialize();
+  weights.forEach((w, m) => { new Uint8Array(E.memory.buffer, E.raw_ptr(), w.length).set(w); E.load(m); });
+}
+function begin() {        // hand both models the clues and the planted digits
+  const cells = new Int32Array(E.memory.buffer, E.cells_ptr(), 81), given = new Int32Array(E.memory.buffer, E.given_ptr(), 81);
+  let blank = 0, unknown = 0;
+  for (let i = 0; i < 81; i++) {
+    const d = puzzle[i] || planted.get(i) || 0;
+    cells[i] = d ? d - 1 : 9; given[i] = puzzle[i] ? 1 : 0;
+    if (!puzzle[i]) { unknown++; if (!d) blank++; }
+  }
+  for (const m of [0, 1]) E.start(m, Math.min(.9999, blank / unknown));   // noise level = share of cells still blank
+}
+function advance(m) {
+  const r = runs[m];
+  if (r.done) return;
+  E.step(m);
+  const p = new Float32Array(E.memory.buffer, E.probs_ptr(m), 729).slice(), g = puzzle.slice(), prev = r.grid[last(m)];
+  for (let i = 0; i < 81; i++) if (!g[i]) {
+    let b = 0; for (let d = 1; d < 9; d++) if (p[i * 9 + d] > p[i * 9 + b]) b = d;
+    g[i] = b + 1;
+  }
+  r.same = last(m) > 0 && g.every((d, i) => d === prev[i]) ? r.same + 1 : 0;
+  r.grid.push(g); r.probs.push(p);
+  r.done = r.same >= HOLD || last(m) >= MAX;
+}
+function clearRun() {
+  halt(); pass = 0;
+  const g = puzzle.map((d, i) => d || planted.get(i) || 0);
+  runs = [0, 1].map(() => ({ probs: [null], grid: [g], same: 0, done: false }));
+}
+
+// ── playback ──
+function forward() {
+  if (pass === 0 && furthest() === 0) begin();
+  if (pass >= furthest() && !allDone()) { advance(0); advance(1); }
+  if (pass < furthest()) pass++;
+  draw(true);
+}
+function tick() {
+  forward();
+  if (pass >= furthest() && allDone()) { halt(); draw(); return; }
+  timer = setTimeout(tick, pass < 16 ? 260 : Math.max(40, 260 - (pass - 16) * 10));
+}
+function halt() { clearTimeout(timer); timer = null; }
+
+// ── drawing ──
+const boards = [0, 1].map(m => Array.from({ length: 81 }, (_, i) => {
+  const b = document.createElement('button'), s = document.createElement('span');
+  b.className = 'c'; b.append(s); $('b' + m).append(b);
+  b.onclick = () => { sel = i; draw(); };
+  return b;
+}));
+function draw(moved) {
+  for (const m of [0, 1]) {
+    const k = at(m), g = runs[m].grid[k], p = runs[m].probs[k], before = moved && k === pass && k > 1 ? runs[m].grid[k - 1] : null;
+    boards[m].forEach((b, i) => {
+      const d = g[i], clue = puzzle[i] > 0, s = b.firstChild, bad = !clue && k > 0 && d !== answer[i];
+      s.textContent = d || '';
+      s.style.opacity = clue || !p ? 1 : .22 + .78 * p[i * 9 + d - 1] ** 1.5;
+      b.classList.toggle('clue', clue); b.classList.toggle('planted', planted.has(i)); b.classList.toggle('asis', k === 0);
+      b.classList.toggle('bad', bad); b.classList.toggle('sel', i === sel); b.tabIndex = i === sel ? 0 : -1;
+      b.setAttribute('aria-label', `row ${(i / 9 | 0) + 1}, column ${i % 9 + 1}: ${d || 'empty'}${clue ? ', clue' : ''}${planted.has(i) ? `, you planted ${planted.get(i)}` : ''}${bad ? ', wrong' : ''}`);
+      if (before && before[i] !== d && !calm) b.animate([{ backgroundColor: '#ffe58a' }, { backgroundColor: 'transparent' }], 450);
+    });
+    $('s' + m).textContent = statusText(m, k);
+    drawHistory(m);
+  }
+  const playing = timer !== null, end = E && furthest() > 0 && pass >= furthest() && allDone();
+  $('run').textContent = playing ? 'pause' : end ? 'replay' : 'run';
+  $('run').disabled = !E; $('step').disabled = !E || playing || end; $('reset').disabled = planted.size === 0;
+  $('scrub').max = furthest(); $('scrub').value = pass; $('scrub').disabled = furthest() === 0;
+  $('passno').textContent = 'pass ' + pass;
+  drawCell();
+}
+function statusText(m, k) {
+  if (k === 0) return '';
+  const r = runs[m], g = r.grid[k], wrong = g.reduce((n, d, i) => n + (d !== answer[i]), 0);
+  const cells = n => n === 1 ? '1 wrong cell' : n + ' wrong cells';
+  if (!r.done || k < last(m)) return `${wrong ? cells(wrong) : 'every cell right'}`;
+  const settled = r.same >= HOLD, n = settled ? last(m) - HOLD : last(m);
+  const head = wrong ? (settled ? `Settled at pass ${n} with ${cells(wrong)}.` : `Still changing after ${MAX} passes, ${cells(wrong)}.`) : `Solved at pass ${n}.`;
+  if (!planted.size) return head;
+  const kept = [...planted].filter(([i, d]) => g[i] === d).length, tot = planted.size;
+  const tail = tot === 1 ? (kept ? 'It kept your digit.' : 'It took your digit back.') : `It took back ${tot - kept} of your ${tot} digits.`;
+  return head + ' ' + tail;
+}
+function drawCell() {
+  const clue = puzzle[sel] > 0, mine = planted.get(sel);
+  $('where').textContent = `Row ${(sel / 9 | 0) + 1}, column ${sel % 9 + 1}. ` + (clue ? "That’s a clue. Pick an empty cell to plant a digit." : `Plant a digit here (${answer[sel]} is the right answer):`);
+  digitButtons.forEach((b, i) => { b.disabled = clue || i + 1 === answer[sel]; b.classList.toggle('on', mine === i + 1); b.setAttribute('aria-pressed', mine === i + 1); });
+  $('remove').disabled = !mine;
+  $('histnote').textContent = clue || !furthest() ? '' : 'What each model thinks goes in this cell. Passes run left to right and darker means more likely.';
+  document.querySelector('.hist').style.display = clue || !furthest() ? 'none' : '';
+}
+function drawHistory(m) {     // probability of each digit in the selected cell, one column per pass
+  const cv = $('h' + m), W = cv.clientWidth, H = 162, n = furthest();
+  if (!W || !n || puzzle[sel]) return;
+  const face = getComputedStyle(cv).fontFamily, x = cv.getContext('2d'), dpr = devicePixelRatio || 1, rowH = H / 9, left = 24;
+  cv.width = W * dpr; cv.height = H * dpr; x.scale(dpr, dpr);
+  const w = Math.min(14, (W - left - 2) / Math.max(n, 20));
+  x.font = `14px ${face}`; x.textBaseline = 'middle';
+  for (let d = 0; d < 9; d++) {
+    const right = d + 1 === answer[sel], y = d * rowH;
+    x.fillStyle = planted.get(sel) === d + 1 ? '#1f55c4' : right ? '#1a1a1a' : '#767676';
+    x.font = (right || planted.get(sel) === d + 1 ? 'bold ' : '') + `14px ${face}`;
+    x.fillText(d + 1, 6, y + rowH / 2);
+    x.fillStyle = '#f4f4f4'; x.fillRect(left, y + 1, w * n, rowH - 2);
+    x.fillStyle = right ? '#1a1a1a' : '#c4261d';
+    for (let k = 1; k <= n; k++) {
+      x.globalAlpha = runs[m].probs[Math.min(k, last(m))][sel * 9 + d];
+      const x0 = Math.round((left + (k - 1) * w) * dpr) / dpr, x1 = Math.round((left + k * w) * dpr) / dpr;
+      x.fillRect(x0, y + 1, x1 - x0, rowH - 2);
+    }
+    x.globalAlpha = 1;
+  }
+  if (pass) { x.strokeStyle = '#1f55c4'; x.lineWidth = 2; x.strokeRect(left + (pass - 1) * w, 1, Math.max(w, 2), H - 2); }
+  const p = runs[m].probs[at(m)];
+  cv.setAttribute('aria-label', p ? `${NAMES[m]} model, this cell at pass ${at(m)}: ` + [...p.slice(sel * 9, sel * 9 + 9)].map((v, d) => [v, d + 1]).filter(v => v[0] > .05).sort((a, b) => b[0] - a[0]).map(v => `${v[1]} at ${Math.round(v[0] * 100)}%`).join(', ') : '');
+}
+
+// ── controls ──
+const digitButtons = Array.from({ length: 9 }, (_, i) => {
+  const b = document.createElement('button'); b.textContent = i + 1; b.onclick = () => plant(i + 1); $('digits').append(b); return b;
+});
+const rm = document.createElement('button'); rm.id = 'remove'; rm.textContent = 'remove'; rm.onclick = () => plant(0); $('digits').append(rm);
+function plant(d) {
+  if (puzzle[sel] || d === answer[sel] || (!d && !planted.has(sel))) return;
+  if (d) planted.set(sel, d); else planted.delete(sel);
+  clearRun(); draw();
+}
+$('run').onclick = () => {
+  if (timer) { halt(); draw(); return; }
+  if (furthest() && allDone() && pass >= furthest()) pass = 0;
+  tick();
+};
+$('step').onclick = forward;
+$('reset').onclick = () => { planted.clear(); clearRun(); draw(); };
+$('scrub').oninput = e => { halt(); pass = +e.target.value; draw(); };
+function show([q, a], plants) {
+  puzzle = [...q].map(Number); answer = [...a].map(Number); planted = new Map(plants);
+  sel = plants.length ? plants[0][0] : puzzle.indexOf(0);
+  clearRun(); draw();
+}
+function another() {      // a random puzzle, with one wrong digit planted that doesn't clash with a clue
+  const list = data.levels[$('level').value].puzzles, pick = list[Math.random() * list.length | 0], options = [];
+  for (let i = 0; i < 81; i++) if (pick[0][i] === '0') for (let d = 1; d < 10; d++) {
+    let ok = d !== +pick[1][i];
+    for (let j = 0; ok && j < 81; j++) if (+pick[0][j] === d && ((j / 9 | 0) === (i / 9 | 0) || j % 9 === i % 9 || ((j / 27 | 0) === (i / 27 | 0) && (j % 9 / 3 | 0) === (i % 9 / 3 | 0)))) ok = false;
+    if (ok) options.push([i, d]);
+  }
+  show(pick, [options[Math.random() * options.length | 0]]);
+}
+$('next').onclick = another; $('level').onchange = another;
+document.querySelector('.boards').addEventListener('keydown', e => {
+  const move = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -9, ArrowDown: 9 }[e.key];
+  if (move) {
+    e.preventDefault();
+    if ((Math.abs(move) === 1 && (sel / 9 | 0) !== ((sel + move) / 9 | 0)) || sel + move < 0 || sel + move > 80) return;
+    sel += move; draw(); (e.target.closest('#b1') ? boards[1] : boards[0])[sel].focus();
+  } else if (/^[1-9]$/.test(e.key)) plant(+e.key);
+  else if (e.key === 'Backspace' || e.key === 'Delete') plant(0);
+});
+addEventListener('resize', () => runs && draw());
+
+(async () => {
+  data = window.PUZZLES || await (await fetch('puzzles.json')).json();
+  data.levels.forEach((l, i) => $('level').add(new Option(l.name, i)));
+  $('level').value = data.first.level;
+  show(data.first.puzzle, [data.first.plant]);
+  $('s0').textContent = 'Loading the models (3 MB).';
+  await loadModels(); draw();
+})().catch(err => { console.error(err); $('s0').textContent = "The models didn't load. Reload the page to try again; it needs a browser with WebAssembly SIMD (any current one)."; });
+</script>
+</body>
+</html>
