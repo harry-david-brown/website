@@ -400,7 +400,7 @@ function statusText(m, k) {
   const head = wrong ? (settled ? `Settled at pass ${n} with ${cells(wrong)}.` : `Still changing after ${MAX} passes, ${cells(wrong)}.`) : `Solved at pass ${n}.`;
   if (!planted.size) return head;
   const kept = [...planted].filter(([i, d]) => g[i] === d).length, tot = planted.size;
-  const tail = tot === 1 ? (kept ? 'It kept your digit.' : 'It took your digit back.') : `It took back ${tot - kept} of your ${tot} digits.`;
+  const tail = tot === 1 ? (kept ? 'It kept the wrong digit.' : 'It fixed the wrong digit.') : `It fixed ${tot - kept} of the ${tot} digits.`;
   return head + ' ' + tail;
 }
 function drawCell() {
