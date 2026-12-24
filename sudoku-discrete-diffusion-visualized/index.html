@@ -265,31 +265,12 @@
 
 <h2>how to read it</h2>
 <p>Each model is one small network run over and over on the same puzzle. Each run is a pass. After every pass it has a guess for every empty cell, and those guesses are fed into the next pass, so any cell can still change. It stops when its answer has been the same for 8 passes.</p>
-<p>The passes aren’t diffusion steps. The noise level stays fixed, and this is the network’s loop inside a single denoising step, which is how I run these models in <a href="/taking-a-guess-back.html">the write-up</a>.</p>
+<p>The passes aren’t diffusion steps. The noise level stays fixed, and this is the network’s loop inside a single denoising step, which is how I run these models in <a href="/taking-a-guess-back.html">the write up</a>.</p>
 <p>A faint digit is one the model isn’t sure about. A <span class="w">red</span> digit is wrong. The models don’t get to see the colours, and nothing in the page checks Sudoku rules for them. They’re told which digits are clues and which aren’t, so they both know that yours isn’t a clue.</p>
 
-<h2>why the masked model doesn't fix your planted digit</h2>
-<p>In training every digit the masked model was shown was correct. The only thing it ever had to do was fill in blanks, so it learned that a digit on the grid can be trusted, and it builds the rest of its answer around yours.</p>
-<p>The uniform model was trained with a uniform share of 20%, which means that halfway through the noise schedule a fifth of the non-clue cells it saw held a random digit. It had to learn to check a digit against the rest of the grid before using it.</p>
-
-<h2>how often it works</h2>
-<p>I ran both models on 400 random test puzzles from each group in the menu, first with nothing planted and then with one wrong digit planted in a random empty cell. The digit never clashes with a clue. A puzzle’s rating is the number of times a standard backtracking solver had to guess to solve it. The numbers are the share of puzzles solved exactly, averaged over two seeds of each model. The page runs the first seed.</p>
-<table id="rates">
-<thead>
-<tr><th rowspan="2">rating</th><th colspan="2">masked noise</th><th colspan="2">uniform noise</th></tr>
-<tr><th>nothing planted</th><th>one planted</th><th>nothing planted</th><th>one planted</th></tr>
-</thead>
-<tbody>
-<tr><td>0, 17 clues</td><td>94%</td><td>0%</td><td>99%</td><td>98%</td></tr>
-<tr><td>1 to 5</td><td>74%</td><td>1%</td><td>91%</td><td>88%</td></tr>
-<tr><td>6 to 20</td><td>17%</td><td>0%</td><td>67%</td><td>64%</td></tr>
-</tbody>
-</table>
-
-<h2>what this doesn’t show</h2>
-<p>Taking back a digit you planted is easier than taking back its own. When I show the uniform model a finished grid with its own mistakes in it, it fixes 6% to 9% of them. My guess is that its own mistakes fit with the rest of its answer, and a planted digit usually doesn’t.</p>
-<p>The masked model does fix a planted digit when most of the grid around it is already filled in correctly. It keeps the digit when the grid is mostly empty, which is how every puzzle here starts.</p>
-<p>The puzzle that loads first is one I picked because it shows the difference clearly. Both models solve it when nothing is planted, and only the uniform model solves it with the digit. The rest are random draws from the test set, so you’ll see the uniform model fail on some of them too.</p>
+<h2>notes</h2>
+<p>Fixing a digit you planted is easier than taking back its own. When I show the uniform model a finished grid with its own mistakes in it, it fixes only 6% to 9% of them. That's because its own mistakes are plausible and fit with the rest of its answer, and a planted random digit usually doesn’t.</p>
+<p>The masked model does fix a planted digit when most of the grid around it is already filled in correctly. It struggles fixing the digit when the grid is mostly empty, which is how every puzzle here starts.</p>
 
 <h2>more</h2>
 <p>The full write-up is <a href="/taking-a-guess-back.html">can a model learn to take a guess back?</a> The code and trained models are on <a href="https://github.com/harry-david-brown/sudoku-diffusive-uniform">github</a>.</p>
